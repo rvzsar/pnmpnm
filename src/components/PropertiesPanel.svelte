@@ -34,6 +34,20 @@
     </div>
   {:else if !editor.selection}
     <div class="empty">
+      {#if editor.elementCount > 0}
+        <h3>Качество схемы</h3>
+        <ul class="checks">
+          {#each editor.quality as check}
+            <li class:ok={check.ok}>
+              <span class="mark" aria-hidden="true">{check.ok ? '✓' : '!'}</span>
+              <span class="check-text">
+                {check.label}
+                {#if check.hint}<small>{check.hint}</small>{/if}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       <p>Выберите элемент на холсте, чтобы редактировать его свойства.</p>
     </div>
   {:else}
@@ -42,6 +56,10 @@
         <span class="badge">{editor.selection.typeLabel}</span>
         <code title="ID элемента">{editor.selection.id}</code>
       </div>
+
+      {#if editor.selection.description}
+        <p class="element-description">{editor.selection.description}</p>
+      {/if}
 
       <label>
         <span>Имя</span>
@@ -197,6 +215,68 @@
   textarea {
     min-height: 64px;
     resize: vertical;
+  }
+
+  .element-description {
+    margin: -4px 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .checks {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .checks li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #92400e;
+    font-size: 12.5px;
+  }
+
+  .checks li.ok {
+    color: #065f46;
+  }
+
+  .mark {
+    display: grid;
+    flex: 0 0 16px;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .checks li.ok .mark {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  .check-text small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .empty h3 {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .simulation-note {

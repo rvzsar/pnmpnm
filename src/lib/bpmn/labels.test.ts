@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elementLabel, isProcess, isSequenceFlow, isUserTask } from './labels';
+import { elementDescription, elementLabel, isProcess, isSequenceFlow, isUserTask } from './labels';
 
 describe('elementLabel', () => {
   it('maps known BPMN types to Russian labels', () => {
@@ -10,6 +10,18 @@ describe('elementLabel', () => {
   it('falls back to a readable type name', () => {
     expect(elementLabel('bpmn:SomethingNew')).toBe('Something New');
     expect(elementLabel(undefined)).toBe('Элемент');
+  });
+});
+
+describe('elementDescription', () => {
+  it('describes known types in plain language', () => {
+    expect(elementDescription('bpmn:UserTask')).toContain('человек');
+    expect(elementDescription('bpmn:SequenceFlow')).toContain('порядка');
+  });
+
+  it('returns an empty string for unknown types', () => {
+    expect(elementDescription('bpmn:Unknown')).toBe('');
+    expect(elementDescription(undefined)).toBe('');
   });
 });
 

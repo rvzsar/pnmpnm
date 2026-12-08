@@ -12,12 +12,15 @@ src/
     Toolbar.svelte              file, edit and zoom actions
     PropertiesPanel.svelte      selection-driven property editing
     HelpPanel.svelte            in-app BPMN cheat sheet and editor guide
+    WelcomeOverlay.svelte       first-run template picker
     StatusBar.svelte            file, element count, zoom, autosave state
   lib/
     bpmn/
       modeler.ts                createModeler() + typed getService() + token simulation module
       emptyDiagram.ts           minimal valid BPMN definitions
-      labels.ts                 element type labels and guards
+      labels.ts                 element type labels, descriptions and guards
+      quality.ts                pure diagram quality checks
+      templates.ts              starter BPMN diagrams
       properties.ts             pure property readers
       types.ts                  structural BPMN types
     editor/

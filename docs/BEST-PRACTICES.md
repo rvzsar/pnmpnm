@@ -17,6 +17,14 @@ These are project rules, not general advice. Each rule has a reason.
 - **Use the official assets.** Import `diagram-js.css`, `bpmn-js.css` and the BPMN font from `bpmn-js/dist/assets`.
 - **Benchmark before optimizing.** Use the same operations as bpmn-js PR #2460: import, getParents, copy, select all, move preview, space preview, move commit, paste, at 1k/4k/8k elements.
 
+## Onboarding
+
+- Show the welcome overlay only when the diagram is empty; never block an existing document.
+- The simple palette is the default. Keep advanced entries one click away instead of removing them.
+- Use plain language first, the BPMN term second: «Развилка (шлюз)».
+- Quality checks are advisory heuristics. They must never block editing or saving.
+- Auto-name elements at `create.start`, before the create command runs, so undo removes the element and its name in one step.
+
 ## Svelte 5
 
 - Use runes (`$state`, `$derived`, `$effect`, `$props`) in `.svelte` and `.svelte.ts` files.

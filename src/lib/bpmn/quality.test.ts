@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { checkQuality } from './quality';
+
+interface MockNode {
+  id: string;
+  type: string;
+  businessObject: { $type: string; id: string; name?: string };
+  incoming: Array<{ target: MockNode }>;
+  outgoing: Array<{ target: MockNode }>;
+}
+
+function node(id: string, type: string, name?: string): MockNode {
+  return { id, type, businessObject: { $type: type, id, name }, incoming: [], outgoing: [] };
+}
+
+function connect(from: MockNode, to: MockNode): void {
+  from.outgoing.push({ target: to });
+  to.incoming.push({ target: to });
+}
+
+describe('checkQuality', () => {
+  it('accepts a simple start → task → end process', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const end = node('End', 'bpmn:EndEvent');
+    connect(start, task);
+    connect(task, end);
+
+    const checks = checkQuality([start, task, end] as never[]);
+
+    expect(checks.every((check) => check.ok)).toBe(true);
+  });
+
+  it('ignores sequence flows when checking connectivity', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const end = node('End', 'bpmn:EndEvent');
+    connect(start, task);
+    connect(task, end);
+
+    const flow = {
+      id: 'Flow_1',
+      type: 'bpmn:SequenceFlow',
+      businessObject: { $type: 'bpmn:SequenceFlow', id: 'Flow_1' },
+      incoming: [],
+      outgoing: []
+    };
+
+    const checks = checkQuality([start, task, end, flow] as never[]);
+
+    expect(checks.find((check) => check.id === 'connected')?.ok).toBe(true);
+  });
+
+  it('ignores labels when checking connectivity', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const end = node('End', 'bpmn:EndEvent');
+    connect(start, task);
+    connect(task, end);
+
+    const label = {
+      id: 'Task_label',
+      type: 'label',
+      businessObject: { $type: 'bpmn:Task', id: 'Task' },
+      incoming: [],
+      outgoing: []
+    };
+
+    const checks = checkQuality([start, task, end, label] as never[]);
+
+    expect(checks.find((check) => check.id === 'connected')?.ok).toBe(true);
+  });
+
+  it('reports disconnected elements and missing events', () => {
+    const task = node('Task', 'bpmn:Task');
+    const checks = checkQuality([task] as never[]);
+
+    expect(checks.find((check) => check.id === 'start')?.ok).toBe(false);
+    expect(checks.find((check) => check.id === 'end')?.ok).toBe(false);
+    expect(checks.find((check) => check.id === 'connected')?.ok).toBe(false);
+  });
+
+  it('warns when an exclusive split is closed by a parallel join', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const split = node('Split', 'bpmn:ExclusiveGateway', 'Решение?');
+    const left = node('Left', 'bpmn:Task');
+    const right = node('Right', 'bpmn:Task');
+    const join = node('Join', 'bpmn:ParallelGateway');
+    const end = node('End', 'bpmn:EndEvent');
+
+    connect(start, split);
+    connect(split, left);
+    connect(split, right);
+    connect(left, join);
+    connect(right, join);
+    connect(join, end);
+
+    const checks = checkQuality([start, split, left, right, join, end] as never[]);
+    const gatewayCheck = checks.find((check) => check.id === 'gateways');
+
+    expect(gatewayCheck?.ok).toBe(false);
+    expect(gatewayCheck?.hint).toContain('Решение?');
+  });
+});

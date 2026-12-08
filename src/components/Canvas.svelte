@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { editor } from '../lib/editor/controller.svelte';
+  import WelcomeOverlay from './WelcomeOverlay.svelte';
 
   let container: HTMLDivElement;
 
@@ -23,6 +24,8 @@
   {#if editor.status === 'error' && editor.error}
     <div class="canvas-error" role="alert">{editor.error}</div>
   {/if}
+
+  <WelcomeOverlay />
 </div>
 
 <style>

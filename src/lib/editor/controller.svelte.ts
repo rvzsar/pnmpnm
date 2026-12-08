@@ -1,5 +1,7 @@
 import { EMPTY_DIAGRAM_XML } from '../bpmn/emptyDiagram';
-import { elementLabel, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
+import { elementDescription, elementLabel, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
+import { checkQuality, type QualityCheck } from '../bpmn/quality';
+import { findTemplate } from '../bpmn/templates';
 import type { Modeler } from '../bpmn/modeler';
 import { getService } from '../bpmn/service';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
@@ -13,6 +15,7 @@ export interface SelectionSnapshot {
   id: string;
   type: string;
   typeLabel: string;
+  description: string;
   name: string;
   documentation: string;
   isProcess: boolean;
@@ -32,6 +35,7 @@ class EditorController {
   #selected: BpmnElement | null = null;
   #fileHandle: FileSystemFileHandle | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  #paletteButton: HTMLButtonElement | null = null;
 
   selection = $state<SelectionSnapshot | null>(null);
   canUndo = $state(false);
@@ -45,6 +49,8 @@ class EditorController {
   zoom = $state(1);
   lastSavedAt = $state<number | null>(null);
   simulationActive = $state(false);
+  welcomeVisible = $state(false);
+  quality = $state<QualityCheck[]>([]);
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -54,6 +60,7 @@ class EditorController {
       const modeler = createModeler(container);
       this.#modeler = modeler;
       this.#wire(modeler);
+      this.#initPalette(container);
 
       const stored = await loadDocument();
       this.fileName = stored?.name ?? 'process.bpmn';
@@ -62,6 +69,11 @@ class EditorController {
       this.#fit();
       this.status = 'ready';
       this.#refresh();
+
+      const meaningful = getService<any>(modeler, 'elementRegistry')
+        .getAll()
+        .some((element: { parent?: unknown }) => Boolean(element.parent));
+      this.welcomeVisible = !stored || !meaningful;
     } catch (error) {
       this.status = 'error';
       this.error = message(error);
@@ -70,6 +82,8 @@ class EditorController {
 
   destroy(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    this.#paletteButton?.remove();
+    this.#paletteButton = null;
     this.#modeler?.destroy();
     this.#modeler = null;
     this.#selected = null;
@@ -80,6 +94,7 @@ class EditorController {
     this.#fileHandle = null;
     this.fileName = 'process.bpmn';
     await this.#import(EMPTY_DIAGRAM_XML);
+    this.welcomeVisible = true;
     this.dirty = false;
   }
 
@@ -91,10 +106,24 @@ class EditorController {
       await this.#import(file.text);
       this.#fileHandle = file.handle ?? null;
       this.fileName = file.name;
+      this.welcomeVisible = false;
       this.dirty = false;
     } catch (error) {
       this.error = message(error);
     }
+  }
+
+  async loadTemplate(id: string): Promise<void> {
+    const template = findTemplate(id);
+    if (!template) return;
+    await this.#import(template.xml);
+    this.fileName = template.fileName;
+    this.welcomeVisible = false;
+    this.dirty = true;
+  }
+
+  dismissWelcome(): void {
+    this.welcomeVisible = false;
   }
 
   async save(): Promise<void> {
@@ -221,6 +250,14 @@ class EditorController {
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
       this.simulationActive = event.active;
     });
+
+    eventBus.on('create.start', (event: { elements: BpmnElement[] }) => {
+      for (const element of event.elements) {
+        const bo = element.businessObject as BpmnBusinessObject;
+        if (bo.name) continue;
+        bo.name = this.#suggestName(element.type);
+      }
+    });
   }
 
   async #import(xml: string): Promise<void> {
@@ -275,9 +312,11 @@ class EditorController {
     const commandStack = getService(this.#modeler, 'commandStack');
     this.canUndo = commandStack.canUndo();
     this.canRedo = commandStack.canRedo();
-    this.elementCount = getService(this.#modeler, 'elementRegistry')
+    const registry = getService<any>(this.#modeler, 'elementRegistry');
+    this.elementCount = registry
       .getAll()
       .filter((element: { parent?: unknown }) => Boolean(element.parent)).length;
+    this.quality = checkQuality(registry.getAll());
   }
 
   #fit(): void {
@@ -301,6 +340,7 @@ class EditorController {
       id: element.id,
       type: element.type,
       typeLabel: elementLabel(element.type),
+      description: elementDescription(element.type),
       name: bo.name ?? '',
       documentation: readDocumentation(bo),
       isProcess: isProcess(element.type),
@@ -328,9 +368,89 @@ class EditorController {
   #modeling(): any {
     return getService(this.#modeler!, 'modeling');
   }
+
+  #initPalette(container: HTMLElement): void {
+    const palette = container.querySelector<HTMLElement>('.djs-palette');
+    if (!palette) return;
+
+    let simple = readSimplePalette();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'palette-mode-toggle';
+
+    const apply = () => {
+      palette.classList.toggle('simple-mode', simple);
+      button.textContent = simple ? 'Все элементы' : 'Простые';
+      button.setAttribute('aria-pressed', String(!simple));
+    };
+
+    button.addEventListener('click', () => {
+      simple = !simple;
+      writeSimplePalette(simple);
+      apply();
+    });
+
+    palette.appendChild(button);
+    this.#paletteButton = button;
+    apply();
+  }
+
+  #suggestName(type: string): string {
+    const registry = getService<any>(this.#modeler!, 'elementRegistry');
+    const existing = registry
+      .getAll()
+      .filter((element: { parent?: unknown; type?: string }) => element.parent && element.type === type).length;
+    const base = SUGGESTED_NAMES[type] ?? elementLabel(type);
+    const index = existing + 1;
+
+    if ((type === 'bpmn:StartEvent' || type === 'bpmn:EndEvent') && index === 1) {
+      return base;
+    }
+
+    return `${base} ${index}`;
+  }
 }
 
 export const editor = new EditorController();
+
+const SUGGESTED_NAMES: Record<string, string> = {
+  'bpmn:StartEvent': 'Старт',
+  'bpmn:EndEvent': 'Финиш',
+  'bpmn:ExclusiveGateway': 'Развилка',
+  'bpmn:ParallelGateway': 'Параллельная развилка',
+  'bpmn:InclusiveGateway': 'Развилка по условиям',
+  'bpmn:EventBasedGateway': 'Развилка по событию',
+  'bpmn:Task': 'Задача',
+  'bpmn:UserTask': 'Пользовательская задача',
+  'bpmn:ServiceTask': 'Сервисная задача',
+  'bpmn:ScriptTask': 'Скрипт-задача',
+  'bpmn:SubProcess': 'Подпроцесс',
+  'bpmn:Participant': 'Пул',
+  'bpmn:Lane': 'Дорожка',
+  'bpmn:IntermediateCatchEvent': 'Событие',
+  'bpmn:IntermediateThrowEvent': 'Событие',
+  'bpmn:BoundaryEvent': 'Граничное событие',
+  'bpmn:DataObjectReference': 'Данные',
+  'bpmn:DataStoreReference': 'Хранилище',
+  'bpmn:TextAnnotation': 'Аннотация',
+  'bpmn:Group': 'Группа'
+};
+
+function readSimplePalette(): boolean {
+  try {
+    return localStorage.getItem('bpm.palette.simple') !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function writeSimplePalette(simple: boolean): void {
+  try {
+    localStorage.setItem('bpm.palette.simple', String(simple));
+  } catch {
+    // localStorage may be unavailable in private mode; the UI still works.
+  }
+}
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

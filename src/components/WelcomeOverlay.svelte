@@ -1,0 +1,108 @@
+<script lang="ts">
+  import { TEMPLATES } from '../lib/bpmn/templates';
+  import { editor } from '../lib/editor/controller.svelte';
+</script>
+
+{#if editor.welcomeVisible}
+  <div class="welcome">
+    <div class="welcome-card" role="dialog" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">С чего начать?</h2>
+      <p>Соберите первый процесс из готового примера или откройте свою схему.</p>
+
+      <div class="options">
+        {#each TEMPLATES as template}
+          <button class="option" onclick={() => void editor.loadTemplate(template.id)}>
+            <strong>{template.title}</strong>
+            <span>{template.description}</span>
+          </button>
+        {/each}
+
+        <button class="option" onclick={() => void editor.open()}>
+          <strong>Открыть файл</strong>
+          <span>У вас уже есть .bpmn или .xml</span>
+        </button>
+      </div>
+
+      <button class="skip" onclick={() => editor.dismissWelcome()}>Начать с нуля</button>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .welcome {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(243, 244, 246, 0.9);
+  }
+
+  .welcome-card {
+    width: min(520px, 100%);
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.14);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  p {
+    margin: 6px 0 18px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .options {
+    display: grid;
+    gap: 8px;
+  }
+
+  .option {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .option:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .option strong {
+    font-size: 13.5px;
+  }
+
+  .option span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .skip {
+    margin-top: 14px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: underline;
+  }
+
+  .skip:hover {
+    color: var(--text);
+  }
+</style>
