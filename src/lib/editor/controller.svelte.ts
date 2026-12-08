@@ -380,7 +380,8 @@ class EditorController {
 
     const apply = () => {
       palette.classList.toggle('simple-mode', simple);
-      button.textContent = simple ? 'Все элементы' : 'Простые';
+      button.textContent = simple ? 'Все' : 'Базовые';
+      button.title = simple ? 'Показать все элементы' : 'Оставить базовые элементы';
       button.setAttribute('aria-pressed', String(!simple));
     };
 

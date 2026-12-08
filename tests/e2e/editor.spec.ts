@@ -38,7 +38,7 @@ test('onboards from a template with a simple palette and a quality checklist', a
   await expect(page.locator('.djs-palette .entry[data-action="create.task"]')).toBeVisible();
   await expect(page.locator('.djs-palette .entry[data-action="create.data-object"]')).toBeHidden();
 
-  await page.getByRole('button', { name: 'Все элементы' }).click();
+  await page.locator('.palette-mode-toggle').click();
   await expect(page.locator('.djs-palette .entry[data-action="create.data-object"]')).toBeVisible();
 
   await expect(page.getByText('Качество схемы')).toBeVisible();

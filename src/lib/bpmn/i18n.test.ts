@@ -11,6 +11,11 @@ describe('ruTranslate', () => {
     expect(ruTranslate('Open {element}', { element: 'Задача' })).toBe('Открыть Задача');
   });
 
+  it('matches labels case-insensitively', () => {
+    expect(ruTranslate('Exclusive gateway')).toBe('Эксклюзивный шлюз');
+    expect(ruTranslate('User task')).toBe('Пользовательская задача');
+  });
+
   it('passes unknown strings through', () => {
     expect(ruTranslate('Unknown string')).toBe('Unknown string');
   });
