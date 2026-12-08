@@ -36,6 +36,7 @@ class EditorController {
   #fileHandle: FileSystemFileHandle | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   #paletteButton: HTMLButtonElement | null = null;
+  #popupObserver: MutationObserver | null = null;
 
   selection = $state<SelectionSnapshot | null>(null);
   canUndo = $state(false);
@@ -84,6 +85,8 @@ class EditorController {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#paletteButton?.remove();
     this.#paletteButton = null;
+    this.#popupObserver?.disconnect();
+    this.#popupObserver = null;
     this.#modeler?.destroy();
     this.#modeler = null;
     this.#selected = null;
@@ -251,6 +254,12 @@ class EditorController {
       this.simulationActive = event.active;
     });
 
+    eventBus.on('popupMenu.opened', () => this.#localizePopup());
+    eventBus.on('popupMenu.closed', () => {
+      this.#popupObserver?.disconnect();
+      this.#popupObserver = null;
+    });
+
     eventBus.on('create.start', (event: { elements: BpmnElement[] }) => {
       for (const element of event.elements) {
         const bo = element.businessObject as BpmnBusinessObject;
@@ -394,6 +403,39 @@ class EditorController {
     palette.appendChild(button);
     this.#paletteButton = button;
     apply();
+  }
+
+  #localizePopup(): void {
+    const popup = document.querySelector<HTMLElement>('.djs-popup');
+    if (!popup) return;
+
+    const apply = () => {
+      const input = popup.querySelector<HTMLInputElement>('.djs-popup-search input');
+      if (input?.getAttribute('aria-label') === 'Search') input.setAttribute('aria-label', 'Поиск');
+
+      const list = popup.querySelector('[role="listbox"]');
+      if (list?.getAttribute('aria-label') === 'Results') list.setAttribute('aria-label', 'Результаты');
+
+      const count = popup.querySelector('.djs-popup-search-count');
+      if (count?.textContent) {
+        count.textContent = count.textContent.replace(/(\d+)\s+results?\s+found/, (_, amount: string) => `Найдено: ${amount}`);
+      }
+
+      const docs = popup.querySelector<HTMLElement>('.djs-popup-footer-docs');
+      if (docs) {
+        docs.setAttribute('aria-label', 'Открыть документацию по элементу');
+        for (const node of docs.childNodes) {
+          if (node.nodeType === 3 && node.textContent?.includes('Open entry documentation')) {
+            node.textContent = node.textContent.replace('Open entry documentation', 'Открыть документацию');
+          }
+        }
+      }
+    };
+
+    apply();
+    this.#popupObserver?.disconnect();
+    this.#popupObserver = new MutationObserver(apply);
+    this.#popupObserver.observe(popup, { childList: true, subtree: true, characterData: true });
   }
 
   #suggestName(type: string): string {

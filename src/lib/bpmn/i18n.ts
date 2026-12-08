@@ -110,6 +110,7 @@ const RU: Record<string, string> = {
   'Data object reference': 'Объект данных',
   'Data store reference': 'Хранилище данных',
   'Empty pool/participant': 'Пустой пул/участник',
+  'Empty pool/participant (removes content)': 'Пустой пул/участник (удалит содержимое)',
   'End event': 'Конечное событие',
   'Error boundary event': 'Граничное событие-ошибка',
   'Error end event': 'Конечное событие-ошибка',

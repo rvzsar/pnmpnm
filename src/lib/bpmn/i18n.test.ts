@@ -16,6 +16,12 @@ describe('ruTranslate', () => {
     expect(ruTranslate('User task')).toBe('Пользовательская задача');
   });
 
+  it('translates the dynamic pool label', () => {
+    expect(ruTranslate('Empty pool/participant (removes content)')).toBe(
+      'Пустой пул/участник (удалит содержимое)'
+    );
+  });
+
   it('passes unknown strings through', () => {
     expect(ruTranslate('Unknown string')).toBe('Unknown string');
   });
