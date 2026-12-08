@@ -5,6 +5,33 @@
 
   const zoomLabel = $derived(`${Math.round(editor.zoom * 100)}%`);
   const ready = $derived(editor.status === 'ready');
+
+  let exportOpen = $state(false);
+  let exportWrap = $state<HTMLDivElement>();
+
+  $effect(() => {
+    if (!exportOpen) return;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (exportWrap && !exportWrap.contains(event.target as Node)) exportOpen = false;
+    };
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') exportOpen = false;
+    };
+
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeydown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeydown);
+    };
+  });
+
+  function exportAs(format: 'svg' | 'png'): void {
+    exportOpen = false;
+    if (format === 'svg') void editor.exportSvg();
+    else void editor.exportPng();
+  }
 </script>
 
 <header class="toolbar">
@@ -19,12 +46,29 @@
     <button class="primary" onclick={() => void editor.save()} title="Сохранить (Ctrl+S)" disabled={!ready}>
       Сохранить
     </button>
-    <button onclick={() => void editor.exportSvg()} title="Экспорт в SVG" disabled={!ready}>
-      SVG
-    </button>
-    <button onclick={() => void editor.exportPng()} title="Экспорт в PNG" disabled={!ready}>
-      PNG
-    </button>
+
+    <div class="export" bind:this={exportWrap}>
+      <button
+        class="export-toggle"
+        aria-haspopup="menu"
+        aria-expanded={exportOpen}
+        onclick={() => (exportOpen = !exportOpen)}
+        title="Экспорт"
+        disabled={!ready}
+      >
+        Экспорт
+      </button>
+      {#if exportOpen}
+        <div class="menu" role="menu" aria-label="Формат экспорта">
+          <button role="menuitem" onclick={() => exportAs('svg')}>
+            SVG <span>вектор</span>
+          </button>
+          <button role="menuitem" onclick={() => exportAs('png')}>
+            PNG <span>2x</span>
+          </button>
+        </div>
+      {/if}
+    </div>
   </div>
 
   <div class="group">
@@ -134,5 +178,47 @@
     color: var(--toolbar-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .export {
+    position: relative;
+  }
+
+  .menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 30;
+    min-width: 170px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+  }
+
+  .menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .menu button:hover:not(:disabled) {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .menu button span {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
   }
 </style>
