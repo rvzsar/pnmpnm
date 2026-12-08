@@ -6,11 +6,17 @@ import 'bpmn-js/dist/assets/bpmn-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
 
 export function createModeler(container: HTMLElement): BpmnModeler {
-  return new BpmnModeler({
+  const modeler = new BpmnModeler({
     container,
     moddleExtensions: { camunda: camundaModdle },
     additionalModules: [ruTranslateModule]
   });
+
+  // Educational, non-commercial use only. See docs/PERMISSIONS.md.
+  // Restore the watermark for any use outside that scope.
+  container.querySelector('.bjs-powered-by')?.remove();
+
+  return modeler;
 }
 
 export type Modeler = BpmnModeler;

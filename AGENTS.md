@@ -17,4 +17,5 @@ Read `docs/STACK.md`, `docs/BEST-PRACTICES.md` and `docs/ARCHITECTURE.md` before
 - TypeScript is pinned to 6.x until `svelte-check` supports 7.
 - Do not add a dependency without measuring the bundle impact and documenting why.
 - Avoid CSS filters/shadows on the diagram SVG.
+- Watermark removal is scoped to educational, non-commercial use (docs/PERMISSIONS.md). Do not extend it to commercial use without written permission.
 - Pin behaviour with tests before optimizing.

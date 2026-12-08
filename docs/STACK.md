@@ -19,7 +19,7 @@ Status: accepted for v0.1. Last reviewed: 2026-12-08.
 
 ## Constraints we accept
 
-1. **bpmn-js is not MIT.** It ships under the bpmn.io licence: MIT-like, but the bpmn.io watermark on rendered diagrams must remain visible and unaltered. This is a product/legal constraint, not a technical one.
+1. **bpmn-js is not MIT.** It ships under the bpmn.io licence: MIT-like, but the bpmn.io watermark on rendered diagrams must remain visible and unaltered. Watermark removal is permitted here **only for educational, non-commercial use**, per the permission recorded in `docs/PERMISSIONS.md` (2026-12-07). Commercial use requires separate written permission or the watermark must be restored.
 2. **bpmn-js renders SVG/DOM.** That is the right trade-off for an editor (text editing, accessibility, hit-testing, CSS), but it means DOM count matters on huge diagrams.
 3. **`modeler.get(name)` returns `unknown` in bpmn-js 18 typings.** All service lookups go through `getService<T>()` in `src/lib/bpmn/modeler.ts`.
 4. **Vite 8 needs a modern Node.** Node 20.19+ / 22.12+; the project was scaffolded on Node 26.

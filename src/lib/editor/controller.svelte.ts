@@ -113,7 +113,8 @@ class EditorController {
     if (!this.#modeler) return;
     try {
       const { svg } = await this.#modeler.saveSVG();
-      downloadText(svg ?? '', `${baseName(this.fileName)}.svg`, 'image/svg+xml');
+      const cleaned = (svg ?? '').replace('<!-- created with bpmn-js / http://bpmn.io -->\n', '');
+      downloadText(cleaned, `${baseName(this.fileName)}.svg`, 'image/svg+xml');
     } catch (error) {
       this.error = message(error);
     }
