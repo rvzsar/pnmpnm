@@ -34,13 +34,13 @@
       viewportFill: 'rgba(37, 99, 235, 0.12)'
     },
     dark: {
-      background: '#0f172a',
-      shape: '#64748b',
-      event: '#fbbf24',
-      gateway: '#a78bfa',
-      edge: '#334155',
-      viewport: '#60a5fa',
-      viewportFill: 'rgba(96, 165, 250, 0.18)'
+      background: '#282a36',
+      shape: '#6272a4',
+      event: '#50fa7b',
+      gateway: '#ff79c6',
+      edge: '#8be9fd',
+      viewport: '#f1fa8c',
+      viewportFill: 'rgba(241, 250, 140, 0.14)'
     }
   };
 

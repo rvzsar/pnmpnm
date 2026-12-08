@@ -69,6 +69,7 @@ export interface MinimapSnapshot {
 type DiagramElement = BpmnElement & {
   parent?: unknown;
   labelTarget?: unknown;
+  gfx?: Element;
   x?: number;
   y?: number;
   width?: number;
@@ -549,8 +550,24 @@ class EditorController {
       .getAll()
       .filter((element: { parent?: unknown }) => Boolean(element.parent)).length;
     this.quality = checkQuality(registry.getAll());
+    this.#decorateElementClasses();
     this.diagramVersion += 1;
     this.#scheduleSearchIndex();
+  }
+
+  #decorateElementClasses(): void {
+    if (!this.#modeler) return;
+    const registry = getService<any>(this.#modeler, 'elementRegistry');
+
+    for (const element of registry.getAll() as DiagramElement[]) {
+      const gfx = element.gfx;
+      if (!gfx?.classList) continue;
+
+      const kind = elementKind(element.type);
+      for (const name of ELEMENT_KIND_CLASSES) {
+        gfx.classList.toggle(name, name === kind);
+      }
+    }
   }
 
   #fit(): void {
@@ -833,6 +850,27 @@ function writeTourSeen(): void {
   } catch {
     // ignore
   }
+}
+
+const ELEMENT_KIND_CLASSES = [
+  'bpmn-kind-task',
+  'bpmn-kind-event',
+  'bpmn-kind-gateway',
+  'bpmn-kind-data',
+  'bpmn-kind-annotation',
+  'bpmn-kind-pool'
+] as const;
+
+function elementKind(type: string): string {
+  if (type.includes('Event')) return 'bpmn-kind-event';
+  if (type.includes('Gateway')) return 'bpmn-kind-gateway';
+  if (type.includes('Data')) return 'bpmn-kind-data';
+  if (type.includes('TextAnnotation')) return 'bpmn-kind-annotation';
+  if (type.includes('Participant') || type.includes('Lane')) return 'bpmn-kind-pool';
+  if (type.includes('Task') || type.includes('SubProcess') || type.includes('CallActivity')) {
+    return 'bpmn-kind-task';
+  }
+  return '';
 }
 
 function minimapKind(type: string): 'task' | 'event' | 'gateway' | 'other' {

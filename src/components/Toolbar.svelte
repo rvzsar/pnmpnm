@@ -128,7 +128,7 @@
     width: 26px;
     height: 26px;
     border-radius: 7px;
-    background: linear-gradient(135deg, #38bdf8, #2563eb);
+    background: linear-gradient(135deg, #ff79c6, #bd93f9);
     color: #fff;
     font-size: 13px;
     font-weight: 700;

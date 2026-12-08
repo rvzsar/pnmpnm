@@ -31,33 +31,34 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Dracula palette: https://draculatheme.com/contribute#color-palette */
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0b1220;
-  --panel: #111827;
-  --surface: #172033;
-  --border: #263244;
-  --text: #e5e7eb;
-  --muted: #94a3b8;
-  --accent: #3b82f6;
-  --accent-strong: #2563eb;
-  --accent-text: #93c5fd;
-  --accent-soft: #172554;
-  --danger: #f87171;
-  --danger-bg: #450a0a;
-  --danger-border: #7f1d1d;
-  --ok-text: #6ee7b7;
-  --ok-bg: #064e3b;
-  --warn-text: #fcd34d;
-  --warn-bg: #78350f;
-  --info-bg: #064e3b;
-  --info-text: #a7f3d0;
-  --toolbar: #060b14;
-  --toolbar-text: #e6ebf4;
-  --toolbar-muted: #93a0b5;
-  --canvas-bg: #0f172a;
-  --overlay: rgba(11, 18, 32, 0.9);
-  --shadow: rgba(0, 0, 0, 0.5);
+  --bg: #282a36;
+  --panel: #21222c;
+  --surface: #343746;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --muted: #a8b2d8;
+  --accent: #bd93f9;
+  --accent-strong: #a77bf3;
+  --accent-text: #d7b8ff;
+  --accent-soft: rgba(189, 147, 249, 0.16);
+  --danger: #ff5555;
+  --danger-bg: rgba(255, 85, 85, 0.12);
+  --danger-border: rgba(255, 85, 85, 0.4);
+  --ok-text: #50fa7b;
+  --ok-bg: rgba(80, 250, 123, 0.16);
+  --warn-text: #f1fa8c;
+  --warn-bg: rgba(241, 250, 140, 0.14);
+  --info-bg: rgba(139, 233, 253, 0.12);
+  --info-text: #8be9fd;
+  --toolbar: #191a21;
+  --toolbar-text: #f8f8f2;
+  --toolbar-muted: #b0b8d8;
+  --canvas-bg: #282a36;
+  --overlay: rgba(40, 42, 54, 0.9);
+  --shadow: rgba(0, 0, 0, 0.55);
 }
 
 * { box-sizing: border-box; }
@@ -119,53 +120,88 @@ button:disabled { cursor: default; opacity: 0.45; }
   color: var(--accent);
 }
 
-/* Dark theme: diagram canvas and bpmn-js chrome. */
+/* Dark theme: Dracula diagram canvas and bpmn-js chrome. */
 [data-theme='dark'] .djs-container {
-  background-color: var(--canvas-bg);
+  background-color: var(--canvas-bg) !important;
 }
 
+/* bpmn-js writes diagram colors as inline styles, so overrides need !important. */
 [data-theme='dark'] .djs-container .djs-visual > rect,
 [data-theme='dark'] .djs-container .djs-visual > circle,
 [data-theme='dark'] .djs-container .djs-visual > polygon {
-  fill: #1e293b;
-  stroke: #cbd5e1;
+  fill: #44475a !important;
+  stroke: #bd93f9 !important;
 }
 
 [data-theme='dark'] .djs-container .djs-visual > path {
-  stroke: #cbd5e1;
+  stroke: #f8f8f2 !important;
 }
 
 [data-theme='dark'] .djs-container .djs-visual > text,
 [data-theme='dark'] .djs-container .djs-label {
-  fill: #e2e8f0;
+  fill: #f8f8f2 !important;
 }
 
 [data-theme='dark'] .djs-container .djs-connection .djs-visual > path {
-  stroke: #94a3b8;
+  stroke: #8be9fd !important;
 }
 
 [data-theme='dark'] .djs-container marker path {
-  fill: #94a3b8;
-  stroke: #94a3b8;
+  fill: #8be9fd !important;
+  stroke: #8be9fd !important;
+}
+
+[data-theme='dark'] .djs-container .djs-outline {
+  stroke: #ff79c6 !important;
+}
+
+/* Semantic element classes are applied by the editor controller. */
+[data-theme='dark'] .djs-container .bpmn-kind-event .djs-visual > circle {
+  fill: #282a36 !important;
+  stroke: #50fa7b !important;
+}
+
+[data-theme='dark'] .djs-container .bpmn-kind-gateway .djs-visual > polygon {
+  fill: #282a36 !important;
+  stroke: #ff79c6 !important;
+}
+
+[data-theme='dark'] .djs-container .bpmn-kind-task .djs-visual > rect {
+  fill: #44475a !important;
+  stroke: #bd93f9 !important;
+}
+
+[data-theme='dark'] .djs-container .bpmn-kind-data .djs-visual > path {
+  fill: #44475a !important;
+  stroke: #ffb86c !important;
+}
+
+[data-theme='dark'] .djs-container .bpmn-kind-annotation .djs-visual > path {
+  stroke: #f1fa8c !important;
+}
+
+[data-theme='dark'] .djs-container .bpmn-kind-pool .djs-visual > rect {
+  fill: #2f313f !important;
+  stroke: #6272a4 !important;
 }
 
 [data-theme='dark'] .djs-palette {
-  border-color: var(--border);
-  background: var(--panel);
+  border-color: var(--border) !important;
+  background: var(--panel) !important;
   color: var(--text);
 }
 
 [data-theme='dark'] .djs-palette .entry,
 [data-theme='dark'] .djs-context-pad .entry,
 [data-theme='dark'] .djs-popup .entry {
-  color: #cbd5e1;
+  color: #f8f8f2;
 }
 
 [data-theme='dark'] .djs-palette .entry:hover,
 [data-theme='dark'] .djs-context-pad .entry:hover,
 [data-theme='dark'] .djs-popup .entry:hover,
 [data-theme='dark'] .djs-popup .entry.active {
-  background: #1e293b;
+  background: #44475a;
 }
 
 [data-theme='dark'] .djs-context-pad .entry {
@@ -194,4 +230,50 @@ button:disabled { cursor: default; opacity: 0.45; }
 
 [data-theme='dark'] .djs-direct-editing-content {
   color: var(--text);
+}
+
+[data-theme='dark'] .djs-search-container {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+[data-theme='dark'] .djs-search-input input {
+  background: transparent;
+  color: var(--text);
+}
+
+[data-theme='dark'] .djs-search-results .djs-search-result {
+  color: var(--text);
+}
+
+[data-theme='dark'] .djs-search-results .djs-search-result:hover,
+[data-theme='dark'] .djs-search-results .djs-search-result.selected {
+  background: #44475a;
+}
+
+/* Token simulation uses the bpmn.io design tokens; map them to Dracula. */
+[data-theme='dark'] .bio-theme-parent {
+  --bio-surface: #282a36;
+  --bio-surface-subtle: #343746;
+  --bio-surface-medium: #44475a;
+  --bio-text: #f8f8f2;
+  --bio-text-subtle: #a8b2d8;
+  --bio-text-subtlest: #6272a4;
+  --bio-primary: #bd93f9;
+  --bio-danger: #ff5555;
+}
+
+[data-theme='dark'] .bts-container {
+  --token-simulation-element-stroke-color: #f8f8f2;
+  --token-simulation-element-fill-color: #282a36;
+  --token-simulation-active-outgoing-flow-stroke-color: #8be9fd;
+  --token-simulation-inactive-outgoing-flow-stroke-color: #6272a4;
+  --token-simulation-highlighted-scope-stroke-color: #50fa7b;
+  --token-simulation-highlighted-scope-fill-color: #44475a;
+}
+
+[data-theme='dark'] .bts-token-count {
+  background-color: #44475a;
+  color: #f8f8f2;
 }

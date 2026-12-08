@@ -160,3 +160,35 @@ test('toggles and persists the theme', async ({ page }) => {
   await page.getByRole('button', { name: 'Светлая тема' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
 });
+
+test('keeps the diagram readable in the dark theme', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.getByRole('button', { name: 'Тёмная тема' }).click();
+
+  const colors = await page.evaluate(() => {
+    const connection = document.querySelector('[data-element-id="Flow_1"] .djs-visual > path');
+    const task = document.querySelector('[data-element-id="Task_1"] .djs-visual > rect');
+    const marker = document.querySelector('marker path');
+    const label = document.querySelector('.djs-label');
+    const read = (element: Element | null, property: 'stroke' | 'fill') =>
+      element ? getComputedStyle(element)[property] : null;
+
+    return {
+      body: getComputedStyle(document.body).backgroundColor,
+      connection: read(connection, 'stroke'),
+      marker: read(marker, 'fill'),
+      taskFill: read(task, 'fill'),
+      taskStroke: read(task, 'stroke'),
+      label: read(label, 'fill')
+    };
+  });
+
+  // Dracula: background, cyan flows/arrowheads, purple task outline, light labels.
+  expect(colors.body).toBe('rgb(40, 42, 54)');
+  expect(colors.connection).toBe('rgb(139, 233, 253)');
+  expect(colors.marker).toBe('rgb(139, 233, 253)');
+  expect(colors.taskFill).toBe('rgb(68, 71, 90)');
+  expect(colors.taskStroke).toBe('rgb(189, 147, 249)');
+  expect(colors.label).toBe('rgb(248, 248, 242)');
+});
