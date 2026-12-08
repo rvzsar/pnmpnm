@@ -12,8 +12,6 @@
 - vite-plugin-pwa
 - Vitest + Playwright
 
-Обоснование: [docs/STACK.md](docs/STACK.md). Правила: [docs/BEST-PRACTICES.md](docs/BEST-PRACTICES.md). Архитектура: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
 ## Скрипты
 
 ```sh
@@ -37,4 +35,3 @@ Vercel, статическая сборка:
 ## Примечания
 
 - TypeScript закреплён на 6.x: `svelte-check` 4.x пока не поддерживает TypeScript 7.
-- bpmn-js распространяется по лицензии bpmn.io. Видимый watermark убран только для образовательного некоммерческого использования на основании разрешения от 2026-12-07 (см. [docs/PERMISSIONS.md](docs/PERMISSIONS.md)); для коммерческого использования нужно отдельное письменное разрешение.
