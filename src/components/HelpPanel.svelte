@@ -198,8 +198,8 @@
     display: flex;
     flex-direction: column;
     width: min(440px, 100%);
-    background: #fff;
-    box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+    background: var(--panel);
+    box-shadow: -12px 0 32px var(--shadow);
   }
 
   .help-head {
@@ -314,13 +314,13 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #374151;
+    color: var(--text);
     font-size: 12px;
   }
 
   .icon {
     display: inline-block;
-    color: #334155;
+    color: var(--muted);
     font-size: 18px;
     line-height: 1;
     text-align: center;
@@ -336,8 +336,8 @@
     margin-top: 10px;
     padding: 8px 10px;
     border-radius: 7px;
-    background: #fffbeb;
-    color: #92400e;
+    background: var(--warn-bg);
+    color: var(--warn-text);
     font-size: 12.5px;
   }
 
@@ -362,7 +362,7 @@
     border: 1px solid var(--border);
     border-bottom-width: 2px;
     border-radius: 4px;
-    background: #f8fafc;
+    background: var(--bg);
     font-family: inherit;
     font-size: 11px;
   }

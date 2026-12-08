@@ -1,11 +1,13 @@
 import { EMPTY_DIAGRAM_XML } from '../bpmn/emptyDiagram';
 import { elementDescription, elementLabel, gatewayKind, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
 import { checkQuality, type QualityCheck } from '../bpmn/quality';
+import { searchEntries, type SearchEntry } from '../bpmn/search';
 import { findTemplate } from '../bpmn/templates';
 import type { Modeler } from '../bpmn/modeler';
 import { getService } from '../bpmn/service';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
 import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
+import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
 import { baseName } from '../files/fileName';
@@ -37,6 +39,42 @@ type FlowElement = BpmnElement & {
 
 export type AutosaveState = 'idle' | 'saving' | 'saved' | 'error';
 export type EditorStatus = 'loading' | 'ready' | 'error';
+export type Theme = 'light' | 'dark';
+
+export interface Viewbox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type MinimapKind = 'task' | 'event' | 'gateway' | 'other';
+
+export interface MinimapShape extends Viewbox {
+  kind: MinimapKind;
+}
+
+export interface MinimapEdge {
+  points: Array<{ x: number; y: number }>;
+}
+
+export interface MinimapSnapshot {
+  version: number;
+  viewbox: Viewbox;
+  bounds: Viewbox | null;
+  shapes: MinimapShape[];
+  edges: MinimapEdge[];
+}
+
+type DiagramElement = BpmnElement & {
+  parent?: unknown;
+  labelTarget?: unknown;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  waypoints?: Array<{ x: number; y: number }>;
+};
 
 class EditorController {
   #modeler: Modeler | null = null;
@@ -45,6 +83,14 @@ class EditorController {
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   #paletteButton: HTMLButtonElement | null = null;
   #popupObserver: MutationObserver | null = null;
+  #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
+  #searchEntries: SearchEntry[] = [];
+  #minimapCache: {
+    version: number;
+    bounds: Viewbox | null;
+    shapes: MinimapShape[];
+    edges: MinimapEdge[];
+  } = { version: -1, bounds: null, shapes: [], edges: [] };
 
   selection = $state<SelectionSnapshot | null>(null);
   canUndo = $state(false);
@@ -62,6 +108,14 @@ class EditorController {
   quality = $state<QualityCheck[]>([]);
   tourVisible = $state(false);
   tourStep = $state(0);
+  searchOpen = $state(false);
+  searchQuery = $state('');
+  searchResults = $state<SearchEntry[]>([]);
+  searchIndex = $state(0);
+  searchFocusToken = $state(0);
+  viewport = $state<Viewbox>({ x: 0, y: 0, width: 0, height: 0 });
+  diagramVersion = $state(0);
+  theme = $state<Theme>(readTheme());
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -93,6 +147,8 @@ class EditorController {
 
   destroy(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
+    this.#searchIndexTimer = null;
     this.#paletteButton?.remove();
     this.#paletteButton = null;
     this.#popupObserver?.disconnect();
@@ -287,6 +343,77 @@ class EditorController {
     this.#fit();
   }
 
+  openSearch(): void {
+    this.#flushSearchIndex();
+    this.searchOpen = true;
+    this.searchFocusToken += 1;
+  }
+
+  closeSearch(): void {
+    this.searchOpen = false;
+    this.searchQuery = '';
+    this.searchResults = [];
+    this.searchIndex = 0;
+  }
+
+  setSearchQuery(query: string): void {
+    this.searchQuery = query;
+    this.searchResults = searchEntries(this.#searchEntries, query);
+    this.searchIndex = 0;
+  }
+
+  moveSearchSelection(delta: number): void {
+    const count = this.searchResults.length;
+    if (!count) return;
+    this.searchIndex = (this.searchIndex + delta + count) % count;
+  }
+
+  selectSearchResult(index = this.searchIndex): void {
+    if (!this.#modeler) return;
+    const entry = this.searchResults[index];
+    if (!entry) return;
+
+    const element = getService<any>(this.#modeler, 'elementRegistry').get(entry.id) as
+      | BpmnElement
+      | undefined;
+    if (!element) return;
+
+    this.searchIndex = index;
+    getService<any>(this.#modeler, 'selection').select(element);
+    getService<any>(this.#modeler, 'canvas').scrollToElement(element, 80);
+  }
+
+  getMinimapSnapshot(): MinimapSnapshot {
+    if (this.#minimapCache.version !== this.diagramVersion) this.#rebuildMinimap();
+    return {
+      version: this.diagramVersion,
+      viewbox: this.viewport,
+      bounds: this.#minimapCache.bounds,
+      shapes: this.#minimapCache.shapes,
+      edges: this.#minimapCache.edges
+    };
+  }
+
+  centerViewportAt(point: { x: number; y: number }): void {
+    if (!this.#modeler) return;
+    const canvas = getService<any>(this.#modeler, 'canvas');
+    const viewbox = canvas.viewbox();
+    if (!viewbox.width || !viewbox.height) return;
+
+    canvas.viewbox({
+      x: point.x - viewbox.width / 2,
+      y: point.y - viewbox.height / 2,
+      width: viewbox.width,
+      height: viewbox.height
+    });
+    this.#syncViewport();
+  }
+
+  toggleTheme(): void {
+    this.theme = this.theme === 'dark' ? 'light' : 'dark';
+    writeTheme(this.theme);
+  }
+
   updateName(value: string): void {
     this.#update((element) => this.#modeling().updateProperties(element, { name: value }));
   }
@@ -343,7 +470,7 @@ class EditorController {
     });
 
     eventBus.on('canvas.viewbox.changed', () => {
-      this.zoom = getService(modeler, 'canvas').zoom();
+      this.#syncViewport();
     });
 
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
@@ -422,13 +549,111 @@ class EditorController {
       .getAll()
       .filter((element: { parent?: unknown }) => Boolean(element.parent)).length;
     this.quality = checkQuality(registry.getAll());
+    this.diagramVersion += 1;
+    this.#scheduleSearchIndex();
   }
 
   #fit(): void {
     if (!this.#modeler) return;
     const canvas = getService(this.#modeler, 'canvas');
     canvas.zoom('fit-viewport');
-    this.zoom = canvas.zoom();
+    this.#syncViewport();
+  }
+
+  #syncViewport(): void {
+    if (!this.#modeler) return;
+    const viewbox = getService<any>(this.#modeler, 'canvas').viewbox();
+    this.viewport = {
+      x: viewbox.x,
+      y: viewbox.y,
+      width: viewbox.width,
+      height: viewbox.height
+    };
+    this.zoom = viewbox.scale;
+  }
+
+  #scheduleSearchIndex(): void {
+    if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
+    this.#searchIndexTimer = setTimeout(() => {
+      this.#searchIndexTimer = null;
+      this.#refreshSearchIndex();
+    }, 250);
+  }
+
+  #flushSearchIndex(): void {
+    if (this.#searchIndexTimer) {
+      clearTimeout(this.#searchIndexTimer);
+      this.#searchIndexTimer = null;
+    }
+    this.#refreshSearchIndex();
+  }
+
+  #refreshSearchIndex(): void {
+    if (!this.#modeler) return;
+
+    const registry = getService<any>(this.#modeler, 'elementRegistry');
+    const entries: SearchEntry[] = [];
+
+    for (const element of registry.getAll() as DiagramElement[]) {
+      if (!element.parent || element.labelTarget) continue;
+      const businessObject = element.businessObject;
+      if (!businessObject) continue;
+
+      entries.push({
+        id: element.id,
+        name: businessObject.name ?? '',
+        type: element.type,
+        typeLabel: elementLabel(element.type),
+        documentation: readDocumentation(businessObject)
+      });
+    }
+
+    this.#searchEntries = entries;
+    if (this.searchOpen) this.setSearchQuery(this.searchQuery);
+  }
+
+  #rebuildMinimap(): void {
+    const shapes: MinimapShape[] = [];
+    const edges: MinimapEdge[] = [];
+
+    if (this.#modeler) {
+      const registry = getService<any>(this.#modeler, 'elementRegistry');
+      for (const element of registry.getAll() as DiagramElement[]) {
+        if (!element.parent || element.labelTarget) continue;
+
+        if (element.waypoints?.length) {
+          edges.push({ points: element.waypoints.map((point) => ({ x: point.x, y: point.y })) });
+          continue;
+        }
+
+        if (
+          typeof element.x !== 'number' ||
+          typeof element.y !== 'number' ||
+          !element.width ||
+          !element.height
+        ) {
+          continue;
+        }
+
+        shapes.push({
+          x: element.x,
+          y: element.y,
+          width: element.width,
+          height: element.height,
+          kind: minimapKind(element.type)
+        });
+      }
+    }
+
+    this.#minimapCache = {
+      version: this.diagramVersion,
+      bounds: contentBounds(
+        shapes,
+        edges.map((edge) => edge.points)
+      ),
+      shapes,
+      edges
+    };
   }
 
   #zoomBy(factor: number): void {
@@ -607,6 +832,38 @@ function writeTourSeen(): void {
     localStorage.setItem('bpm.tour.seen', 'true');
   } catch {
     // ignore
+  }
+}
+
+function minimapKind(type: string): 'task' | 'event' | 'gateway' | 'other' {
+  if (type.includes('Event')) return 'event';
+  if (type.includes('Gateway')) return 'gateway';
+  if (type.includes('Task') || type.includes('SubProcess') || type.includes('CallActivity')) {
+    return 'task';
+  }
+  return 'other';
+}
+
+function readTheme(): 'light' | 'dark' {
+  try {
+    const stored = localStorage.getItem('bpm.theme');
+    if (stored === 'dark' || stored === 'light') return stored;
+  } catch {
+    // localStorage may be unavailable; fall back to the system preference.
+  }
+
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function writeTheme(theme: 'light' | 'dark'): void {
+  try {
+    localStorage.setItem('bpm.theme', theme);
+  } catch {
+    // The theme still applies for this session.
   }
 }
 

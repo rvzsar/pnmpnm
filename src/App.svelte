@@ -9,6 +9,10 @@
 
   let helpOpen = $state(false);
 
+  $effect(() => {
+    document.documentElement.dataset.theme = editor.theme;
+  });
+
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
@@ -16,6 +20,11 @@
       const editable =
         target?.isContentEditable ||
         (target ? ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) : false);
+
+      if (event.key === 'Escape' && editor.searchOpen) {
+        editor.closeSearch();
+        return;
+      }
 
       if (
         event.key === 'Tab' &&
@@ -32,7 +41,10 @@
 
       if (!mod) return;
       const key = event.key.toLowerCase();
-      if (key === 's') {
+      if (key === 'f') {
+        event.preventDefault();
+        editor.openSearch();
+      } else if (key === 's') {
         event.preventDefault();
         void editor.save();
       } else if (key === 'o') {

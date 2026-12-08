@@ -32,8 +32,8 @@
     padding: 12px 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: #fff;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    background: var(--surface);
+    box-shadow: 0 12px 30px var(--shadow);
     font-size: 12.5px;
   }
 
@@ -78,7 +78,7 @@
   }
 
   .next:hover {
-    background: #1d4ed8;
+    background: var(--accent-strong);
   }
 
   @media (max-width: 640px) {

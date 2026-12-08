@@ -90,6 +90,15 @@
     <span class="zoom">{zoomLabel}</span>
     <button onclick={() => editor.zoomIn()} title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
     <button onclick={() => editor.fit()} title="Вписать в экран">Вписать</button>
+    <button
+      class="theme"
+      onclick={() => editor.toggleTheme()}
+      title="Переключить тему"
+      aria-label={editor.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+      aria-pressed={editor.theme === 'dark'}
+    >
+      {editor.theme === 'dark' ? '☀' : '☾'}
+    </button>
     <button class="help" onclick={onHelp} title="Справка" aria-label="Открыть справку">?</button>
   </div>
 </header>
@@ -168,10 +177,11 @@
   }
 
   button.primary:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: var(--accent-strong);
   }
 
-  button.help {
+  button.help,
+  button.theme {
     width: 26px;
     height: 26px;
     margin-left: 6px;
@@ -179,6 +189,12 @@
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 50%;
     font-weight: 700;
+  }
+
+  button.theme {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 400;
   }
 
   button.simulation.active {
@@ -207,8 +223,8 @@
     padding: 4px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: #fff;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+    background: var(--surface);
+    box-shadow: 0 12px 30px var(--shadow);
   }
 
   .menu button {

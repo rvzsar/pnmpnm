@@ -111,3 +111,52 @@ test('opens the properties sheet on mobile', async ({ page }) => {
   await page.getByRole('button', { name: 'Развернуть свойства' }).click();
   await expect(panel).toHaveClass(/open/);
 });
+test('searches the diagram with Ctrl+F and navigates to the element', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  await page.keyboard.press('Control+f');
+  const input = page.getByRole('textbox', { name: 'Поиск по диаграмме' });
+  await expect(input).toBeVisible();
+
+  await input.fill('Согласовать');
+  await expect(page.locator('.search-panel .results button')).toHaveCount(1);
+
+  await input.press('Enter');
+  await expect(page.locator('.panel input[type="text"]').first()).toHaveValue('Согласовать');
+
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveCount(0);
+});
+
+test('navigates through the minimap', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  const minimap = page.locator('.minimap-canvas');
+  await expect(minimap).toBeVisible();
+
+  const viewport = page.locator('.djs-container .viewport');
+  const before = await viewport.getAttribute('transform');
+  const box = await minimap.boundingBox();
+  await page.mouse.click(box!.x + box!.width * 0.85, box!.y + box!.height * 0.2);
+
+  await expect.poll(() => viewport.getAttribute('transform')).not.toBe(before);
+});
+
+test('toggles and persists the theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+
+  await page.getByRole('button', { name: 'Тёмная тема' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+
+  await page.getByRole('button', { name: 'Светлая тема' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+});

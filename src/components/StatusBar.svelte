@@ -50,7 +50,7 @@
     height: 28px;
     padding: 0 12px;
     border-top: 1px solid var(--border);
-    background: #fff;
+    background: var(--panel);
     color: var(--muted);
     font-size: 11.5px;
   }

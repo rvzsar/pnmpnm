@@ -14,12 +14,15 @@ src/
     HelpPanel.svelte            in-app BPMN cheat sheet and editor guide
     WelcomeOverlay.svelte       first-run template picker
     BeginnerTour.svelte         three-step in-app tour
+    SearchPanel.svelte          Ctrl+F diagram search and result navigation
+    Minimap.svelte              canvas overview with viewport rectangle and click-to-navigate
     StatusBar.svelte            file, element count, zoom, autosave state
   lib/
     bpmn/
       modeler.ts                createModeler() + typed getService() + token simulation module
       emptyDiagram.ts           minimal valid BPMN definitions
       labels.ts                 element type labels, descriptions and guards
+      search.ts                 pure ranked search over the cached element index
       quality.ts                pure diagram quality checks
       templates.ts              starter BPMN diagrams
       properties.ts             pure property readers
@@ -30,6 +33,8 @@ src/
       fileAccess.ts             File System Access API + fallbacks, downloads
       imageExport.ts            SVG cleaning, size parsing, SVG → PNG rasterization
       fileName.ts               extension helpers
+    minimap/
+      geometry.ts               pure bounds, fitting and coordinate mapping helpers
     storage/
       autosave.ts               IndexedDB persistence
 ```

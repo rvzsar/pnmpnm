@@ -36,7 +36,7 @@
     display: grid;
     place-items: center;
     padding: 24px;
-    background: rgba(243, 244, 246, 0.9);
+    background: var(--overlay);
   }
 
   .welcome-card {
@@ -44,8 +44,8 @@
     padding: 24px;
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: #fff;
-    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.14);
+    background: var(--surface);
+    box-shadow: 0 20px 60px var(--shadow);
   }
 
   h2 {
@@ -73,7 +73,7 @@
     padding: 12px 14px;
     border: 1px solid var(--border);
     border-radius: 9px;
-    background: #fff;
+    background: var(--surface);
     text-align: left;
     transition: border-color 0.15s, background 0.15s;
   }

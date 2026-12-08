@@ -174,7 +174,7 @@
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--surface);
     color: var(--muted);
     font-size: 12px;
     line-height: 1;
@@ -208,7 +208,7 @@
     padding: 3px 8px;
     border-radius: 999px;
     background: var(--accent-soft);
-    color: #1d4ed8;
+    color: var(--accent-text);
     font-size: 11px;
     font-weight: 650;
     white-space: nowrap;
@@ -227,7 +227,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    color: #374151;
+    color: var(--text);
     font-size: 12px;
     font-weight: 600;
   }
@@ -247,7 +247,7 @@
     border: 1px solid var(--border);
     border-radius: 7px;
     outline: none;
-    background: #fff;
+    background: var(--surface);
     color: var(--text);
     font-size: 12.5px;
   }
@@ -284,12 +284,12 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    color: #92400e;
+    color: var(--warn-text);
     font-size: 12.5px;
   }
 
   .checks li.ok {
-    color: #065f46;
+    color: var(--ok-text);
   }
 
   .mark {
@@ -300,15 +300,15 @@
     height: 16px;
     margin-top: 1px;
     border-radius: 50%;
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warn-bg);
+    color: var(--warn-text);
     font-size: 10px;
     font-weight: 700;
   }
 
   .checks li.ok .mark {
-    background: #d1fae5;
-    color: #065f46;
+    background: var(--ok-bg);
+    color: var(--ok-text);
   }
 
   .check-text small {
@@ -330,8 +330,8 @@
     margin: 14px 16px;
     padding: 10px 12px;
     border-radius: 8px;
-    background: #ecfdf5;
-    color: #065f46;
+    background: var(--info-bg);
+    color: var(--info-text);
     font-size: 12.5px;
     line-height: 1.45;
   }
@@ -345,7 +345,7 @@
     padding: 6px 10px;
     border: 1px solid var(--border);
     border-radius: 7px;
-    background: #fff;
+    background: var(--surface);
     color: var(--text);
     font-size: 12px;
     font-weight: 600;
@@ -388,7 +388,7 @@
       border-top: 1px solid var(--border);
       border-left: 0;
       border-radius: 12px 12px 0 0;
-      box-shadow: 0 -12px 30px rgba(15, 23, 42, 0.15);
+      box-shadow: 0 -12px 30px var(--shadow);
       transform: translateY(calc(100% - 40px));
       transition: transform 0.2s ease;
       flex-basis: auto;

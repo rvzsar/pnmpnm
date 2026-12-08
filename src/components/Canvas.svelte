@@ -2,6 +2,8 @@
   import { onDestroy, onMount } from 'svelte';
   import { editor } from '../lib/editor/controller.svelte';
   import BeginnerTour from './BeginnerTour.svelte';
+  import Minimap from './Minimap.svelte';
+  import SearchPanel from './SearchPanel.svelte';
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
   let container: HTMLDivElement;
@@ -26,6 +28,8 @@
     <div class="canvas-error" role="alert">{editor.error}</div>
   {/if}
 
+  <Minimap />
+  <SearchPanel />
   <WelcomeOverlay />
   <BeginnerTour />
 </div>
@@ -36,7 +40,7 @@
     flex: 1;
     min-width: 0;
     min-height: 0;
-    background: #ffffff;
+    background: var(--canvas-bg);
   }
 
   .canvas-host {
@@ -49,7 +53,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    background: #ffffff;
+    background: var(--canvas-bg);
     color: var(--muted);
     font-size: 13px;
   }
@@ -60,9 +64,9 @@
     bottom: 16px;
     left: 16px;
     padding: 10px 14px;
-    border: 1px solid #fecaca;
+    border: 1px solid var(--danger-border);
     border-radius: 8px;
-    background: #fef2f2;
+    background: var(--danger-bg);
     color: var(--danger);
     font-size: 12.5px;
   }
