@@ -58,6 +58,14 @@ These are project rules, not general advice. Each rule has a reason.
 - Compatibility: MIWG BPMN test suite fixtures for import/export fidelity.
 - Performance: a benchmark harness with thresholds in CI before any "optimization" claim.
 
+## Token simulation
+
+- Keep `bpmn-js-token-simulation` inside the lazy modeler chunk; its CSS belongs there too.
+- Drive the mode through the `toggleMode` service and track it via the `tokenSimulation.toggleMode` event. Do not read private plugin state.
+- Guard all modeling commands (property updates, undo/redo) while simulation is active; the plugin locks the canvas.
+- Route plugin strings through the shared `translate` service.
+- Treat it as a simulator, not an execution engine: it does not run scripts, expressions or external services.
+
 ## Image export
 
 - Export SVG first, then rasterize it through an `Image` and a canvas with a white background and a 2x scale. Keep the SVG as the source of truth.

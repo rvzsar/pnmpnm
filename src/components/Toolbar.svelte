@@ -72,8 +72,17 @@
   </div>
 
   <div class="group">
-    <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo}>Отменить</button>
-    <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo}>Повторить</button>
+    <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo || editor.simulationActive}>Отменить</button>
+    <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo || editor.simulationActive}>Повторить</button>
+    <button
+      class="simulation"
+      class:active={editor.simulationActive}
+      onclick={() => editor.toggleSimulation()}
+      title={editor.simulationActive ? 'Остановить симуляцию' : 'Запустить симуляцию'}
+      disabled={!ready}
+    >
+      {editor.simulationActive ? 'Остановить' : 'Симуляция'}
+    </button>
   </div>
 
   <div class="group right">
@@ -170,6 +179,11 @@
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 50%;
     font-weight: 700;
+  }
+
+  button.simulation.active {
+    background: rgba(34, 197, 94, 0.16);
+    color: #86efac;
   }
 
   .zoom {

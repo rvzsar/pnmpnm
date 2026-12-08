@@ -27,7 +27,12 @@
     <h2>Свойства</h2>
   </div>
 
-  {#if !editor.selection}
+  {#if editor.simulationActive}
+    <div class="simulation-note">
+      <strong>Режим симуляции</strong>
+      <p>Редактирование свойств недоступно. Остановите симуляцию, чтобы менять диаграмму.</p>
+    </div>
+  {:else if !editor.selection}
     <div class="empty">
       <p>Выберите элемент на холсте, чтобы редактировать его свойства.</p>
     </div>
@@ -192,6 +197,20 @@
   textarea {
     min-height: 64px;
     resize: vertical;
+  }
+
+  .simulation-note {
+    margin: 14px 16px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #ecfdf5;
+    color: #065f46;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .simulation-note p {
+    margin: 4px 0 0;
   }
 
   .empty {

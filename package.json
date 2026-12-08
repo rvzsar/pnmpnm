@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "bpmn-js": "^18.33.1",
+    "bpmn-js-token-simulation": "^1.1.0",
     "camunda-bpmn-moddle": "^8.0.2",
     "idb": "^8.0.4"
   },

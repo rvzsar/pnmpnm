@@ -15,7 +15,7 @@ src/
     StatusBar.svelte            file, element count, zoom, autosave state
   lib/
     bpmn/
-      modeler.ts                createModeler() + typed getService()
+      modeler.ts                createModeler() + typed getService() + token simulation module
       emptyDiagram.ts           minimal valid BPMN definitions
       labels.ts                 element type labels and guards
       properties.ts             pure property readers

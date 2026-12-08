@@ -44,6 +44,7 @@ class EditorController {
   elementCount = $state(0);
   zoom = $state(1);
   lastSavedAt = $state<number | null>(null);
+  simulationActive = $state(false);
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -132,13 +133,18 @@ class EditorController {
   }
 
   undo(): void {
-    if (!this.#modeler) return;
+    if (!this.#modeler || this.simulationActive) return;
     getService(this.#modeler, 'commandStack').undo();
   }
 
   redo(): void {
-    if (!this.#modeler) return;
+    if (!this.#modeler || this.simulationActive) return;
     getService(this.#modeler, 'commandStack').redo();
+  }
+
+  toggleSimulation(): void {
+    if (!this.#modeler) return;
+    getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
   }
 
   zoomIn(): void {
@@ -211,10 +217,15 @@ class EditorController {
     eventBus.on('canvas.viewbox.changed', () => {
       this.zoom = getService(modeler, 'canvas').zoom();
     });
+
+    eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
+      this.simulationActive = event.active;
+    });
   }
 
   async #import(xml: string): Promise<void> {
     if (!this.#modeler) return;
+    this.#stopSimulation();
     this.status = 'loading';
     this.error = null;
     try {
@@ -302,9 +313,14 @@ class EditorController {
     };
   }
 
+  #stopSimulation(): void {
+    if (!this.simulationActive || !this.#modeler) return;
+    getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode(false);
+  }
+
   #update(mutator: (element: BpmnElement) => void): void {
     const element = this.#selected;
-    if (!element) return;
+    if (!element || this.simulationActive) return;
     mutator(element);
     this.selection = this.#snapshot(element);
   }
