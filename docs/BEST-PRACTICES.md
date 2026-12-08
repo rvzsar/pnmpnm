@@ -58,6 +58,11 @@ These are project rules, not general advice. Each rule has a reason.
 - Compatibility: MIWG BPMN test suite fixtures for import/export fidelity.
 - Performance: a benchmark harness with thresholds in CI before any "optimization" claim.
 
+## Image export
+
+- Export SVG first, then rasterize it through an `Image` and a canvas with a white background and a 2x scale. Keep the SVG as the source of truth.
+- Canvas is browser-only: unit-test the pure parts (size parsing, SVG cleaning) and verify the actual download in Playwright.
+
 ## Security
 
 - Treat imported BPMN XML as untrusted input. Do not inject it with `innerHTML`.

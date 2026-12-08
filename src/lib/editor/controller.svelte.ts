@@ -4,7 +4,8 @@ import type { Modeler } from '../bpmn/modeler';
 import { getService } from '../bpmn/service';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
 import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
-import { openBpmnFile, saveBpmnFile, downloadText } from '../files/fileAccess';
+import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
+import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
 import { baseName } from '../files/fileName';
 import { loadDocument, saveDocument } from '../storage/autosave';
 
@@ -113,8 +114,18 @@ class EditorController {
     if (!this.#modeler) return;
     try {
       const { svg } = await this.#modeler.saveSVG();
-      const cleaned = (svg ?? '').replace('<!-- created with bpmn-js / http://bpmn.io -->\n', '');
-      downloadText(cleaned, `${baseName(this.fileName)}.svg`, 'image/svg+xml');
+      downloadText(cleanBpmnSvg(svg ?? ''), `${baseName(this.fileName)}.svg`, 'image/svg+xml');
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  async exportPng(): Promise<void> {
+    if (!this.#modeler) return;
+    try {
+      const { svg } = await this.#modeler.saveSVG();
+      const png = await svgToPng(cleanBpmnSvg(svg ?? ''), 2);
+      downloadBlob(png, `${baseName(this.fileName)}.png`);
     } catch (error) {
       this.error = message(error);
     }

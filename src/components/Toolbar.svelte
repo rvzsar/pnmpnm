@@ -1,6 +1,8 @@
 <script lang="ts">
   import { editor } from '../lib/editor/controller.svelte';
 
+  let { onHelp }: { onHelp: () => void } = $props();
+
   const zoomLabel = $derived(`${Math.round(editor.zoom * 100)}%`);
   const ready = $derived(editor.status === 'ready');
 </script>
@@ -20,6 +22,9 @@
     <button onclick={() => void editor.exportSvg()} title="Экспорт в SVG" disabled={!ready}>
       SVG
     </button>
+    <button onclick={() => void editor.exportPng()} title="Экспорт в PNG" disabled={!ready}>
+      PNG
+    </button>
   </div>
 
   <div class="group">
@@ -32,6 +37,7 @@
     <span class="zoom">{zoomLabel}</span>
     <button onclick={() => editor.zoomIn()} title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
     <button onclick={() => editor.fit()} title="Вписать в экран">Вписать</button>
+    <button class="help" onclick={onHelp} title="Справка" aria-label="Открыть справку">?</button>
   </div>
 </header>
 
@@ -110,6 +116,16 @@
 
   button.primary:hover:not(:disabled) {
     background: #1d4ed8;
+  }
+
+  button.help {
+    width: 26px;
+    height: 26px;
+    margin-left: 6px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    font-weight: 700;
   }
 
   .zoom {

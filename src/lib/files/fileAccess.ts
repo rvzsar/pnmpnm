@@ -93,7 +93,10 @@ export async function saveBpmnFile(
 }
 
 export function downloadText(text: string, name: string, mime = 'application/xml'): void {
-  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  downloadBlob(new Blob([text], { type: `${mime};charset=utf-8` }), name);
+}
+
+export function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

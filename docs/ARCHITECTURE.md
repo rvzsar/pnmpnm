@@ -11,6 +11,7 @@ src/
     Canvas.svelte               host element, modeler lifecycle
     Toolbar.svelte              file, edit and zoom actions
     PropertiesPanel.svelte      selection-driven property editing
+    HelpPanel.svelte            in-app BPMN cheat sheet and editor guide
     StatusBar.svelte            file, element count, zoom, autosave state
   lib/
     bpmn/
@@ -22,7 +23,8 @@ src/
     editor/
       controller.svelte.ts      singleton state + commands (the only owner of the modeler)
     files/
-      fileAccess.ts             File System Access API + fallbacks
+      fileAccess.ts             File System Access API + fallbacks, downloads
+      imageExport.ts            SVG cleaning, size parsing, SVG → PNG rasterization
       fileName.ts               extension helpers
     storage/
       autosave.ts               IndexedDB persistence
