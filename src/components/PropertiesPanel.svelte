@@ -1,0 +1,216 @@
+<script lang="ts">
+  import { editor } from '../lib/editor/controller.svelte';
+
+  const conditionPlaceholder = '${amount > 1000}';
+
+  let name = $state('');
+  let documentation = $state('');
+  let executable = $state(false);
+  let assignee = $state('');
+  let candidateGroups = $state('');
+  let condition = $state('');
+
+  $effect(() => {
+    const selection = editor.selection;
+    if (!selection) return;
+    name = selection.name;
+    documentation = selection.documentation;
+    executable = selection.isExecutable;
+    assignee = selection.assignee;
+    candidateGroups = selection.candidateGroups;
+    condition = selection.condition;
+  });
+</script>
+
+<aside class="panel" aria-label="Свойства">
+  <div class="panel-head">
+    <h2>Свойства</h2>
+  </div>
+
+  {#if !editor.selection}
+    <div class="empty">
+      <p>Выберите элемент на холсте, чтобы редактировать его свойства.</p>
+    </div>
+  {:else}
+    <div class="panel-body">
+      <div class="meta">
+        <span class="badge">{editor.selection.typeLabel}</span>
+        <code title="ID элемента">{editor.selection.id}</code>
+      </div>
+
+      <label>
+        <span>Имя</span>
+        <input type="text" bind:value={name} onchange={() => editor.updateName(name)} />
+      </label>
+
+      <label>
+        <span>Документация</span>
+        <textarea rows="4" bind:value={documentation} onblur={() => editor.updateDocumentation(documentation)}></textarea>
+      </label>
+
+      {#if editor.selection.isProcess}
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={executable}
+            onchange={() => editor.updateExecutable(executable)}
+          />
+          <span>Исполняемый процесс</span>
+        </label>
+      {/if}
+
+      {#if editor.selection.isUserTask}
+        <label>
+          <span>Исполнитель</span>
+          <input
+            type="text"
+            bind:value={assignee}
+            onchange={() => editor.updateAssignee(assignee)}
+            placeholder="camunda:assignee"
+          />
+        </label>
+
+        <label>
+          <span>Группы кандидатов</span>
+          <input
+            type="text"
+            bind:value={candidateGroups}
+            onchange={() => editor.updateCandidateGroups(candidateGroups)}
+            placeholder="продажи, поддержка"
+          />
+        </label>
+      {/if}
+
+      {#if editor.selection.isSequenceFlow}
+        <label>
+          <span>Условие перехода</span>
+          <textarea
+            rows="3"
+            bind:value={condition}
+            onblur={() => editor.updateCondition(condition)}
+            placeholder={conditionPlaceholder}
+          ></textarea>
+        </label>
+      {/if}
+    </div>
+  {/if}
+</aside>
+
+<style>
+  .panel {
+    display: flex;
+    flex: 0 0 300px;
+    flex-direction: column;
+    width: 300px;
+    min-height: 0;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .panel-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 24px;
+    overflow: auto;
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  code {
+    overflow: hidden;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #374151;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+  }
+
+  input[type='text'],
+  textarea {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    outline: none;
+    background: #fff;
+    color: var(--text);
+    font-size: 12.5px;
+  }
+
+  input[type='text']:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+
+  textarea {
+    min-height: 64px;
+    resize: vertical;
+  }
+
+  .empty {
+    padding: 20px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 1000px) {
+    .panel {
+      flex-basis: 260px;
+      width: 260px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .panel {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,98 @@
+# Architecture
+
+## Module map
+
+```
+src/
+  main.ts                       mount the Svelte app
+  App.svelte                    layout + global shortcuts
+  app.css                       design tokens and global styles
+  components/
+    Canvas.svelte               host element, modeler lifecycle
+    Toolbar.svelte              file, edit and zoom actions
+    PropertiesPanel.svelte      selection-driven property editing
+    StatusBar.svelte            file, element count, zoom, autosave state
+  lib/
+    bpmn/
+      modeler.ts                createModeler() + typed getService()
+      emptyDiagram.ts           minimal valid BPMN definitions
+      labels.ts                 element type labels and guards
+      properties.ts             pure property readers
+      types.ts                  structural BPMN types
+    editor/
+      controller.svelte.ts      singleton state + commands (the only owner of the modeler)
+    files/
+      fileAccess.ts             File System Access API + fallbacks
+      fileName.ts               extension helpers
+    storage/
+      autosave.ts               IndexedDB persistence
+```
+
+## Ownership
+
+- `EditorController` owns the `BpmnModeler` instance, the selected element, the file handle and the autosave timer.
+- The modeler instance and the selected element are **plain fields**, never `$state`.
+- Reactive state is limited to primitives/snapshots: selection snapshot, canUndo/canRedo, dirty, file name, status, zoom, element count, autosave state.
+- Components never call `modeler.get()` directly; they call controller methods.
+
+## Data flow
+
+```
+user gesture
+  → bpmn-js command stack
+    → 'commandStack.changed'
+      → controller refreshes flags + schedules autosave
+        → saveXML (main thread, bpmn-js)
+          → IndexedDB
+```
+
+File flow:
+
+```
+open  → File System Access API (or <input type=file>)
+      → importXML
+save  → saveXML → existing handle (permission check) or save picker
+      → fallback: Blob download
+```
+
+## Persistence schema
+
+Database `bpm-editor`, object store `documents`, key `current`:
+
+```ts
+interface StoredDocument {
+  xml: string;
+  name: string;
+  updatedAt: number;
+}
+```
+
+Autosave is debounced (900 ms) and never clears the "unsaved to file" flag; it is a crash-recovery mechanism, not a file save.
+
+## Performance budget
+
+| Metric | Target |
+|---|---|
+| Shell interactive | < 1 s on a mid-range laptop |
+| Shell JS | < 100 KB gzip |
+| Import 1 000 elements | < 300 ms |
+| Import 8 000 elements | < 1.5 s, no freeze > 100 ms |
+| Pan/zoom | 60 fps |
+| Drag frame | < 8 ms |
+| Property panel update | < 16 ms |
+| Memory, 5 000 elements | < 250 MB |
+
+## Known bottlenecks and roadmap
+
+1. **Import** is dominated by moddle parsing and SVG creation (bpmn-js PR #2460 shows ~1× improvement there). Next step: parse/validate XML in a Web Worker, then hand the parsed tree to the main thread; optionally progressive rendering.
+2. **Text measurement / labels** on huge diagrams. Mitigation: hide labels below a zoom threshold via CSS, cache repeated label metrics.
+3. **Copy/paste and space tool** were quadratic; recent diagram-js releases fixed much of it. Keep bpmn-js current and benchmark.
+4. **Properties panel** re-renders only on selection changes; commits happen on `change`/`blur`, not per keystroke.
+5. **Huge read-only diagrams**: optional canvas viewer for >5k elements, SVG overlay only for the selected fragment.
+
+## Extension roadmap
+
+- BPMN linting (`bpmnlint`) in a worker.
+- Camunda 8 elements (`zeebe:*`) and element templates.
+- DMN decision tables (`dmn-js`) as a separate lazy chunk.
+- Collaboration/sharing requires a backend; the editor stays local-first.

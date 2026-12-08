@@ -1,0 +1,66 @@
+# Best practices
+
+These are project rules, not general advice. Each rule has a reason.
+
+## bpmn-js / diagram-js
+
+- **The BPMN XML is authoritative.** Never regenerate DI or re-layout on import. Import and export must round-trip unknown extension elements.
+- **Never re-import XML to apply an edit.** Use `modeling.updateProperties()` / the command stack. Re-import rebuilds the whole SVG and resets undo history.
+- **Do not wrap the diagram in framework reactivity.** bpmn-js owns its DOM. Svelte renders the toolbar and panel only. No `$state` around the modeler instance or its elements.
+- **Keep third-party instances out of `$state`.** Svelte 5 deep-proxies plain objects/arrays; a proxied modeler or element graph is a correctness and performance hazard.
+- **Avoid CSS filters on the diagram.** `filter: drop-shadow(...)` on the SVG container made text measurement dramatically slower in [diagram-js#510](https://github.com/bpmn-io/diagram-js/issues/510). No SVG filters or expensive shadows on `.djs-container`.
+- **Text measurement is hot.** diagram-js now measures with canvas `measureText` instead of `getBBox`, but labels are still a major cost. Do not force layout thrash by reading geometry in a loop; batch reads and writes.
+- **Batch and debounce.** Autosave, search indexing, minimap redraw and linting run on idle/debounced timers, never per keystroke.
+- **Dispose everything.** Remove event-bus listeners and call `modeler.destroy()` when the canvas unmounts.
+- **Lazy-load the modeler.** The editor chunk is imported after the shell renders; the first paint must not wait for bpmn-js.
+- **Do not pass `keyboard.bindTo`.** Keyboard binding became implicit in diagram-js 15; the old option logs `unsupported configuration <keyboard.bindTo>` ([diagram-js#661](https://github.com/bpmn-io/diagram-js/issues/661)).
+- **Use the official assets.** Import `diagram-js.css`, `bpmn-js.css` and the BPMN font from `bpmn-js/dist/assets`.
+- **Benchmark before optimizing.** Use the same operations as bpmn-js PR #2460: import, getParents, copy, select all, move preview, space preview, move commit, paste, at 1k/4k/8k elements.
+
+## Svelte 5
+
+- Use runes (`$state`, `$derived`, `$effect`, `$props`) in `.svelte` and `.svelte.ts` files.
+- Keep `$effect` for synchronization with external systems only. Do not use it to derive state; use `$derived`.
+- Do not read and write the same `$state` inside one effect (infinite-loop hazard).
+- The controller singleton lives in `controller.svelte.ts`; components read its reactive fields and call its methods.
+- Use `onMount` for the modeler lifecycle and return cleanup from `onMount`/`onDestroy`.
+
+## TypeScript
+
+- **TypeScript is pinned to 6.x** until `svelte-check` supports 7. Do not run `npm install typescript@latest` casually.
+- `strict` is on. Avoid `any` at module boundaries; the two allowed escape hatches are bpmn-js services (`getService<T>`) and the File System Access API handle casts.
+- Prefer structural types (`BpmnBusinessObject`) over importing bpmn-js internals.
+
+## Vite / bundling
+
+- Use dynamic `import()` for the modeler so it lands in a separate chunk.
+- Target `es2022`; no legacy polyfills.
+- Do not add a dependency without measuring its effect on the bundle and writing down why.
+- Keep sourcemaps for error reporting; Vercel serves them only if we ship them.
+
+## Vercel
+
+- Static output only for now: `dist`.
+- Hashed assets are immutable; `sw.js` and the web manifest must not be long-cached (see `vercel.json`).
+- No SPA rewrite is configured because the app has a single route. Add a rewrite only when a client-side router appears.
+- If a backend appears later (sharing, accounts), add serverless functions or an external API; the editor itself stays static.
+
+## PWA
+
+- `registerType: 'autoUpdate'`; the service worker must never serve a stale editor shell forever.
+- Precache the shell and the modeler chunk for offline use; raise `maximumFileSizeToCacheInBytes` if the modeler chunk grows.
+- Test offline mode in Playwright before shipping.
+
+## Testing
+
+- Unit: pure helpers (labels, property readers, file names, XML constants) with Vitest.
+- E2E: boot, palette, properties panel, import/export round-trip, undo/redo, autosave restore.
+- Compatibility: MIWG BPMN test suite fixtures for import/export fidelity.
+- Performance: a benchmark harness with thresholds in CI before any "optimization" claim.
+
+## Security
+
+- Treat imported BPMN XML as untrusted input. Do not inject it with `innerHTML`.
+- Never resolve external entities from user XML.
+- Sanitize file names before download; keep the `Blob` MIME type explicit.
+- No secrets in the client bundle.
