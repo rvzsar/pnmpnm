@@ -13,6 +13,7 @@ src/
     PropertiesPanel.svelte      selection-driven property editing
     HelpPanel.svelte            in-app BPMN cheat sheet and editor guide
     WelcomeOverlay.svelte       first-run template picker
+    BeginnerTour.svelte         three-step in-app tour
     StatusBar.svelte            file, element count, zoom, autosave state
   lib/
     bpmn/

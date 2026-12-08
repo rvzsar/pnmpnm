@@ -4,6 +4,42 @@
   function focusOnMount(node: HTMLButtonElement): void {
     node.focus();
   }
+
+  function trapFocus(node: HTMLElement) {
+    const selector =
+      'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(selector)).filter(
+        (element) => element.offsetParent !== null
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    node.addEventListener('keydown', onKeydown);
+    return { destroy: () => node.removeEventListener('keydown', onKeydown) };
+  }
+
+  let wasOpen = false;
+
+  $effect(() => {
+    if (open) {
+      wasOpen = true;
+    } else if (wasOpen) {
+      wasOpen = false;
+      document.querySelector<HTMLElement>('button.help')?.focus();
+    }
+  });
 </script>
 
 <svelte:window
@@ -16,7 +52,7 @@
   <div class="help-layer">
     <button class="backdrop" aria-label="Закрыть справку" onclick={() => (open = false)}></button>
 
-    <div class="help" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="help" role="dialog" aria-modal="true" aria-labelledby="help-title" use:trapFocus>
       <header class="help-head">
         <div>
           <h2 id="help-title">Справка</h2>

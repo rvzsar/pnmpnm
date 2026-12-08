@@ -75,6 +75,13 @@ export function elementDescription(type: string | undefined): string {
   return DESCRIPTIONS[type] ?? '';
 }
 
+export function gatewayKind(type: string | undefined): 'exclusive' | 'parallel' | 'inclusive' | '' {
+  if (type === 'bpmn:ExclusiveGateway') return 'exclusive';
+  if (type === 'bpmn:ParallelGateway') return 'parallel';
+  if (type === 'bpmn:InclusiveGateway') return 'inclusive';
+  return '';
+}
+
 export function isProcess(type: string | undefined): boolean {
   return type === 'bpmn:Process';
 }

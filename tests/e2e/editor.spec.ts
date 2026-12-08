@@ -55,3 +55,59 @@ test('auto-names newly created elements', async ({ page }) => {
 
   await expect(page.locator('.panel input[type="text"]').first()).toHaveValue('Задача 1');
 });
+test('shows the beginner tour once', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Начать с нуля' }).click();
+
+  const tour = page.getByRole('dialog', { name: 'Подсказки для новичка' });
+  await expect(tour).toBeVisible();
+  await page.getByRole('button', { name: 'Далее' }).click();
+  await page.getByRole('button', { name: 'Далее' }).click();
+  await page.getByRole('button', { name: 'Готово' }).click();
+  await expect(tour).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'Подсказки для новичка' })).toHaveCount(0);
+});
+
+test('appends the next step with Tab', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Начать с нуля' }).click();
+  await page.getByRole('button', { name: 'Закрыть подсказки' }).click();
+
+  await page.locator('.djs-palette .entry[data-action="create.task"]').click();
+  const box = await page.locator('.djs-container').boundingBox();
+  await page.mouse.click(box!.x + 220, box!.y + 160);
+
+  const name = page.locator('.panel input[type="text"]').first();
+  await expect(name).toHaveValue('Задача 1');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(name).toHaveValue('Задача 2');
+});
+
+test('changes the gateway type and offers branch labels', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Gateway_1"]').click();
+
+  const select = page.locator('.panel select');
+  await expect(select).toHaveValue('exclusive');
+  await select.selectOption('parallel');
+  await expect(page.locator('.panel .badge')).toHaveText('Параллельный шлюз');
+
+  await page.getByRole('button', { name: 'Подписать ветки «Да»/«Нет»' }).click();
+  await expect(page.locator('.djs-label').filter({ hasText: 'Да' }).first()).toBeVisible();
+  await expect(page.locator('.djs-label').filter({ hasText: 'Нет' }).first()).toBeVisible();
+});
+
+test('opens the properties sheet on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 500, height: 720 });
+  await page.goto('/');
+
+  const panel = page.locator('.panel');
+  await expect(panel).toBeVisible();
+  await page.getByRole('button', { name: 'Развернуть свойства' }).click();
+  await expect(panel).toHaveClass(/open/);
+});

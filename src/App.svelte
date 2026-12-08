@@ -12,6 +12,24 @@
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
+      const target = event.target as HTMLElement | null;
+      const editable =
+        target?.isContentEditable ||
+        (target ? ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) : false);
+
+      if (
+        event.key === 'Tab' &&
+        !mod &&
+        !event.altKey &&
+        !editable &&
+        editor.selection &&
+        !document.querySelector('.djs-popup, [role="dialog"]')
+      ) {
+        event.preventDefault();
+        editor.quickAppendTask();
+        return;
+      }
+
       if (!mod) return;
       const key = event.key.toLowerCase();
       if (key === 's') {

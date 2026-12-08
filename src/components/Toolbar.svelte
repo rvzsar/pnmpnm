@@ -235,4 +235,19 @@
     font-size: 11px;
     font-weight: 500;
   }
+
+  @media (max-width: 760px) {
+    .toolbar {
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    .brand-name {
+      display: none;
+    }
+
+    .group {
+      padding-left: 8px;
+    }
+  }
 </style>

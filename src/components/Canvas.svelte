@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
   import { editor } from '../lib/editor/controller.svelte';
+  import BeginnerTour from './BeginnerTour.svelte';
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
   let container: HTMLDivElement;
@@ -26,6 +27,7 @@
   {/if}
 
   <WelcomeOverlay />
+  <BeginnerTour />
 </div>
 
 <style>

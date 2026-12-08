@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elementDescription, elementLabel, isProcess, isSequenceFlow, isUserTask } from './labels';
+import { elementDescription, elementLabel, gatewayKind, isProcess, isSequenceFlow, isUserTask } from './labels';
 
 describe('elementLabel', () => {
   it('maps known BPMN types to Russian labels', () => {
@@ -22,6 +22,15 @@ describe('elementDescription', () => {
   it('returns an empty string for unknown types', () => {
     expect(elementDescription('bpmn:Unknown')).toBe('');
     expect(elementDescription(undefined)).toBe('');
+  });
+});
+
+describe('gatewayKind', () => {
+  it('maps the three main gateway types', () => {
+    expect(gatewayKind('bpmn:ExclusiveGateway')).toBe('exclusive');
+    expect(gatewayKind('bpmn:ParallelGateway')).toBe('parallel');
+    expect(gatewayKind('bpmn:InclusiveGateway')).toBe('inclusive');
+    expect(gatewayKind('bpmn:EventBasedGateway')).toBe('');
   });
 });
 

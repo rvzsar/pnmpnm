@@ -1,5 +1,5 @@
 import { EMPTY_DIAGRAM_XML } from '../bpmn/emptyDiagram';
-import { elementDescription, elementLabel, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
+import { elementDescription, elementLabel, gatewayKind, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
 import { checkQuality, type QualityCheck } from '../bpmn/quality';
 import { findTemplate } from '../bpmn/templates';
 import type { Modeler } from '../bpmn/modeler';
@@ -25,7 +25,15 @@ export interface SelectionSnapshot {
   assignee: string;
   candidateGroups: string;
   condition: string;
+  isGateway: boolean;
+  gatewayType: string;
+  outgoingCount: number;
 }
+
+type FlowElement = BpmnElement & {
+  incoming?: BpmnElement[];
+  outgoing?: BpmnElement[];
+};
 
 export type AutosaveState = 'idle' | 'saving' | 'saved' | 'error';
 export type EditorStatus = 'loading' | 'ready' | 'error';
@@ -52,6 +60,8 @@ class EditorController {
   simulationActive = $state(false);
   welcomeVisible = $state(false);
   quality = $state<QualityCheck[]>([]);
+  tourVisible = $state(false);
+  tourStep = $state(0);
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -127,6 +137,26 @@ class EditorController {
 
   dismissWelcome(): void {
     this.welcomeVisible = false;
+    this.startTour();
+  }
+
+  startTour(): void {
+    if (readTourSeen()) return;
+    this.tourVisible = true;
+    this.tourStep = 0;
+  }
+
+  nextTourStep(): void {
+    if (this.tourStep >= 2) {
+      this.dismissTour();
+      return;
+    }
+    this.tourStep += 1;
+  }
+
+  dismissTour(): void {
+    this.tourVisible = false;
+    writeTourSeen();
   }
 
   async save(): Promise<void> {
@@ -177,6 +207,72 @@ class EditorController {
   toggleSimulation(): void {
     if (!this.#modeler) return;
     getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
+  }
+
+  quickAppendTask(): void {
+    const source = this.#selected as (BpmnElement & {
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }) | null;
+
+    if (!source || this.simulationActive || !this.#modeler || source.type === 'bpmn:EndEvent') return;
+
+    try {
+      const elementFactory = getService<any>(this.#modeler, 'elementFactory');
+      const modeling = getService<any>(this.#modeler, 'modeling');
+      const selection = getService<any>(this.#modeler, 'selection');
+      const directEditing = getService<any>(this.#modeler, 'directEditing');
+
+      const shape = elementFactory.createShape({ type: 'bpmn:Task' });
+      shape.businessObject.name = this.#suggestName('bpmn:Task');
+
+      const created = modeling.appendShape(source, shape, {
+        x: (source.x ?? 0) + (source.width ?? 0) + 80,
+        y: (source.y ?? 0) + ((source.height ?? 0) - 80) / 2
+      });
+
+      if (created) {
+        selection.select(created);
+        directEditing.activate(created);
+      }
+    } catch {
+      // Some elements cannot have an appended task; keep the shortcut silent.
+    }
+  }
+
+  setGatewayType(kind: string): void {
+    const element = this.#selected;
+    if (!element || this.simulationActive || !this.#modeler) return;
+
+    const type =
+      kind === 'parallel'
+        ? 'bpmn:ParallelGateway'
+        : kind === 'inclusive'
+          ? 'bpmn:InclusiveGateway'
+          : 'bpmn:ExclusiveGateway';
+
+    if (element.type === type) return;
+
+    const bpmnReplace = getService<any>(this.#modeler, 'bpmnReplace');
+    const replacement = bpmnReplace.replaceElement(element, { type });
+    const next = replacement ?? getService<any>(this.#modeler, 'elementRegistry').get(element.id);
+
+    if (next) {
+      this.#selected = next;
+      this.selection = this.#snapshot(next);
+    }
+  }
+
+  labelBranches(): void {
+    const element = this.#selected;
+    if (!element || this.simulationActive) return;
+    const outgoing = (element as FlowElement).outgoing ?? [];
+    if (outgoing.length !== 2) return;
+    const modeling = this.#modeling();
+    modeling.updateProperties(outgoing[0], { name: 'Да' });
+    modeling.updateProperties(outgoing[1], { name: 'Нет' });
   }
 
   zoomIn(): void {
@@ -358,7 +454,10 @@ class EditorController {
       isSequenceFlow: isSequenceFlow(element.type),
       assignee: readAssignee(bo),
       candidateGroups: readCandidateGroups(bo),
-      condition: readCondition(bo)
+      condition: readCondition(bo),
+      isGateway: element.type.endsWith('Gateway'),
+      gatewayType: gatewayKind(element.type),
+      outgoingCount: (element as FlowElement).outgoing?.length ?? 0
     };
   }
 
@@ -492,6 +591,22 @@ function writeSimplePalette(simple: boolean): void {
     localStorage.setItem('bpm.palette.simple', String(simple));
   } catch {
     // localStorage may be unavailable in private mode; the UI still works.
+  }
+}
+
+function readTourSeen(): boolean {
+  try {
+    return localStorage.getItem('bpm.tour.seen') === 'true';
+  } catch {
+    return true;
+  }
+}
+
+function writeTourSeen(): void {
+  try {
+    localStorage.setItem('bpm.tour.seen', 'true');
+  } catch {
+    // ignore
   }
 }
 

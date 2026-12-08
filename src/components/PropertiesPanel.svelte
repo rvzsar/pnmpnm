@@ -9,6 +9,8 @@
   let assignee = $state('');
   let candidateGroups = $state('');
   let condition = $state('');
+  let gatewayType = $state('exclusive');
+  let sheetOpen = $state(false);
 
   $effect(() => {
     const selection = editor.selection;
@@ -19,12 +21,20 @@
     assignee = selection.assignee;
     candidateGroups = selection.candidateGroups;
     condition = selection.condition;
+    gatewayType = selection.gatewayType || 'exclusive';
   });
 </script>
 
-<aside class="panel" aria-label="Свойства">
+<aside class="panel" class:open={sheetOpen} aria-label="Свойства">
   <div class="panel-head">
     <h2>Свойства</h2>
+    <button
+      class="sheet-toggle"
+      onclick={() => (sheetOpen = !sheetOpen)}
+      aria-label={sheetOpen ? 'Свернуть свойства' : 'Развернуть свойства'}
+    >
+      {sheetOpen ? '▾' : '▴'}
+    </button>
   </div>
 
   {#if editor.simulationActive}
@@ -104,6 +114,23 @@
         </label>
       {/if}
 
+      {#if editor.selection.isGateway && editor.selection.gatewayType}
+        <label>
+          <span>Тип развилки</span>
+          <select bind:value={gatewayType} onchange={() => editor.setGatewayType(gatewayType)}>
+            <option value="exclusive">Одна ветка (XOR)</option>
+            <option value="parallel">Все ветки (AND)</option>
+            <option value="inclusive">По условиям (OR)</option>
+          </select>
+        </label>
+
+        {#if editor.selection.outgoingCount === 2}
+          <button class="secondary" onclick={() => editor.labelBranches()}>
+            Подписать ветки «Да»/«Нет»
+          </button>
+        {/if}
+      {/if}
+
       {#if editor.selection.isSequenceFlow}
         <label>
           <span>Условие перехода</span>
@@ -115,6 +142,8 @@
           ></textarea>
         </label>
       {/if}
+
+      <p class="shortcut-hint">Tab — добавить следующий шаг</p>
     </div>
   {/if}
 </aside>
@@ -131,8 +160,24 @@
   }
 
   .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     padding: 12px 16px;
     border-bottom: 1px solid var(--border);
+  }
+
+  .sheet-toggle {
+    display: none;
+    width: 28px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1;
   }
 
   h2 {
@@ -195,6 +240,7 @@
   }
 
   input[type='text'],
+  select,
   textarea {
     width: 100%;
     padding: 7px 9px;
@@ -207,6 +253,7 @@
   }
 
   input[type='text']:focus,
+  select:focus,
   textarea:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
@@ -293,6 +340,28 @@
     margin: 4px 0 0;
   }
 
+  .secondary {
+    align-self: flex-start;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .secondary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .shortcut-hint {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
   .empty {
     padding: 20px 16px;
     color: var(--muted);
@@ -309,7 +378,29 @@
 
   @media (max-width: 640px) {
     .panel {
-      display: none;
+      position: fixed;
+      right: 0;
+      bottom: 28px;
+      left: 0;
+      z-index: 25;
+      width: auto;
+      height: min(45vh, 360px);
+      border-top: 1px solid var(--border);
+      border-left: 0;
+      border-radius: 12px 12px 0 0;
+      box-shadow: 0 -12px 30px rgba(15, 23, 42, 0.15);
+      transform: translateY(calc(100% - 40px));
+      transition: transform 0.2s ease;
+      flex-basis: auto;
+    }
+
+    .panel.open {
+      transform: translateY(0);
+    }
+
+    .sheet-toggle {
+      display: inline-grid;
+      place-items: center;
     }
   }
 </style>
