@@ -40,20 +40,28 @@ function displayName(element: FlowElement): string {
 }
 
 export function checkQuality(elements: FlowElement[]): QualityCheck[] {
-  const nodes = elements.filter(isFlowNode);
+  const nodes: FlowElement[] = [];
+  let hasStart = false;
+  let hasEnd = false;
+  let connected = true;
 
-  const hasStart = nodes.some((element) => element.type === 'bpmn:StartEvent');
-  const hasEnd = nodes.some((element) => element.type === 'bpmn:EndEvent');
+  // Single pass: collect flow nodes and evaluate connectivity at the same time.
+  for (const element of elements) {
+    if (!isFlowNode(element)) continue;
+    nodes.push(element);
 
-  const connected = nodes.every((element) => {
+    if (element.type === 'bpmn:StartEvent') hasStart = true;
+    else if (element.type === 'bpmn:EndEvent') hasEnd = true;
+
+    if (!connected) continue;
     const incoming = element.incoming?.length ?? 0;
     const outgoing = element.outgoing?.length ?? 0;
-    if (element.type === 'bpmn:StartEvent') return outgoing > 0;
-    if (element.type === 'bpmn:EndEvent') return incoming > 0;
+    if (element.type === 'bpmn:StartEvent') connected = outgoing > 0;
+    else if (element.type === 'bpmn:EndEvent') connected = incoming > 0;
     // Boundary events are attached to an activity and have no incoming flow.
-    if (element.type === 'bpmn:BoundaryEvent') return outgoing > 0;
-    return incoming > 0 && outgoing > 0;
-  });
+    else if (element.type === 'bpmn:BoundaryEvent') connected = outgoing > 0;
+    else connected = incoming > 0 && outgoing > 0;
+  }
 
   const gatewayHint = findGatewayMismatch(nodes);
 
@@ -66,16 +74,16 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
 }
 
 function findGatewayMismatch(nodes: FlowElement[]): string | undefined {
-  const gateways = nodes.filter((element) => element.type.endsWith('Gateway'));
-
-  for (const split of gateways) {
+  for (const split of nodes) {
+    if (!split.type.endsWith('Gateway')) continue;
     if ((split.outgoing?.length ?? 0) < 2) continue;
 
     const queue = (split.outgoing ?? []).map((flow) => flow.target).filter(Boolean) as FlowElement[];
     const seen = new Set<string>();
 
-    while (queue.length) {
-      const node = queue.shift()!;
+    // Index instead of Array#shift keeps the walk linear for large branches.
+    for (let head = 0; head < queue.length; head += 1) {
+      const node = queue[head];
       if (seen.has(node.id)) continue;
       seen.add(node.id);
 
