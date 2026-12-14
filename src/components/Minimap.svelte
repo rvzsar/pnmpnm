@@ -50,13 +50,16 @@
 
   $effect(() => {
     const theme = editor.theme;
-    const snapshot = editor.getMinimapSnapshot();
+    // Track diagram changes and panning, but rebuild the snapshot after the
+    // current paint so a large registry scan never blocks the Svelte flush.
+    void editor.diagramVersion;
+    void editor.viewport;
     if (!canvas) return;
 
     if (frame) cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       frame = 0;
-      draw(snapshot, theme);
+      draw(editor.getMinimapSnapshot(), theme);
     });
 
     return () => {

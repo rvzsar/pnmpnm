@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+
+function buildLargeDiagram(taskCount: number): string {
+  const elements: string[] = [];
+  const shapes: string[] = [];
+  const flows: string[] = [];
+  const edges: string[] = [];
+  const total = taskCount;
+
+  const id = (index: number) => (index === 0 ? 'Start' : index === total + 1 ? 'End' : `Task_${index}`);
+  const type = (index: number) =>
+    index === 0 ? 'startEvent' : index === total + 1 ? 'endEvent' : 'task';
+  const bounds = (index: number) => {
+    if (index === 0) return { x: 100, y: 100, width: 36, height: 36 };
+    if (index === total + 1) return { x: 200 + total * 140, y: 100, width: 36, height: 36 };
+    return { x: 200 + (index - 1) * 140, y: 78, width: 100, height: 80 };
+  };
+  const flowId = (index: number) => `Flow_${index}`;
+
+  for (let index = 0; index <= total + 1; index += 1) {
+    const incoming = index > 0 ? `<bpmn:incoming>${flowId(index - 1)}</bpmn:incoming>` : '';
+    const outgoing = index <= total ? `<bpmn:outgoing>${flowId(index)}</bpmn:outgoing>` : '';
+    elements.push(`<bpmn:${type(index)} id="${id(index)}">${incoming}${outgoing}</bpmn:${type(index)}>`);
+    const box = bounds(index);
+    shapes.push(
+      `<bpmndi:BPMNShape id="${id(index)}_di" bpmnElement="${id(index)}"><dc:Bounds x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}"/></bpmndi:BPMNShape>`
+    );
+  }
+
+  for (let index = 0; index <= total; index += 1) {
+    const source = bounds(index);
+    const target = bounds(index + 1);
+    flows.push(
+      `<bpmn:sequenceFlow id="${flowId(index)}" sourceRef="${id(index)}" targetRef="${id(index + 1)}"/>`
+    );
+    edges.push(
+      `<bpmndi:BPMNEdge id="${flowId(index)}_di" bpmnElement="${flowId(index)}"><di:waypoint x="${source.x + source.width}" y="${source.y + source.height / 2}"/><di:waypoint x="${target.x}" y="${target.y + target.height / 2}"/></bpmndi:BPMNEdge>`
+    );
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Large" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_Large" isExecutable="false">
+    ${elements.join('\n    ')}
+    ${flows.join('\n    ')}
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Large">
+    <bpmndi:BPMNPlane id="Plane_Large" bpmnElement="Process_Large">
+      ${shapes.join('\n      ')}
+      ${edges.join('\n      ')}
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+}
+
+async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
+  await page.addInitScript(
+    ({ text, fileName }) => {
+      const state = window as unknown as { __picks: number };
+      state.__picks = 0;
+      (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async () => {
+        state.__picks += 1;
+        return [
+          {
+            name: fileName,
+            getFile: async () => new File([text], fileName, { type: 'application/xml' })
+          }
+        ];
+      };
+    },
+    { text: xml, fileName: name }
+  );
+}
+
+test('imports and searches a large diagram within the performance budget', async ({ page }, testInfo) => {
+  const xml = buildLargeDiagram(400);
+  await stubOpen(page, xml, 'large.bpmn');
+  await page.goto('/');
+  await expect(page.locator('.djs-palette')).toBeVisible();
+
+  const importStarted = Date.now();
+  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  await expect(page.locator('[data-element-id="End"]')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.statusbar')).toContainText('803 элемента');
+  const importMs = Date.now() - importStarted;
+
+  await page.keyboard.press('Control+f');
+  const searchStarted = Date.now();
+  const input = page.locator('.search-panel input');
+  await expect(input).toBeVisible({ timeout: 5000 });
+  await input.fill('Task_399');
+  await expect(page.locator('.search-panel .results button').first()).toBeVisible({ timeout: 5000 });
+  const searchMs = Date.now() - searchStarted;
+
+  testInfo.annotations.push({ type: 'import-ms', description: String(importMs) });
+  testInfo.annotations.push({ type: 'search-ms', description: String(searchMs) });
+  console.log(`[perf] 803 elements: import ${importMs} ms, search ${searchMs} ms`);
+  expect(importMs).toBeLessThan(20000);
+  expect(searchMs).toBeLessThan(5000);
+});

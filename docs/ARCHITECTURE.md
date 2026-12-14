@@ -94,6 +94,17 @@ Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite n
 | Property panel update | < 16 ms |
 | Memory, 5 000 elements | < 250 MB |
 
+## Hot paths
+
+- A single `elementRegistry.getAll()` snapshot feeds counting, the quality checklist and class decoration on every command.
+- Element-kind classes are cached per SVG node in a `WeakMap`; unchanged elements get no `classList` writes.
+- The quality checklist is only recomputed when nothing is selected (that is the only time it is rendered).
+- The search index is built lazily when the panel opens and refreshed only while it is open; normalized lowercase fields are cached per entry.
+- Pan/zoom state updates are coalesced into one `requestAnimationFrame`; the minimap rebuilds inside its draw frame, not during the Svelte flush.
+- Autosave skips unchanged diagram versions and serializes without pretty-printing; file saves keep formatting.
+
+`npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line). The same test runs in CI with generous regression thresholds.
+
 ## Known bottlenecks and roadmap
 
 1. **Import** is dominated by moddle parsing and SVG creation (bpmn-js PR #2460 shows ~1× improvement there). Next step: parse/validate XML in a Web Worker, then hand the parsed tree to the main thread; optionally progressive rendering.

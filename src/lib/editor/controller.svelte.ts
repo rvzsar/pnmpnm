@@ -89,6 +89,11 @@ class EditorController {
   #storageAvailable = true;
   #rootElement: DiagramElement | null = null;
   #searchEntries: SearchEntry[] = [];
+  #searchIndexVersion = -1;
+  #decorated = new WeakMap<Element, string>();
+  #lastElements: DiagramElement[] = [];
+  #viewportFrame = 0;
+  #lastAutosavedVersion = -1;
   #minimapCache: {
     version: number;
     bounds: Viewbox | null;
@@ -150,9 +155,7 @@ class EditorController {
       this.status = 'ready';
       this.#refresh();
 
-      const meaningful = getService<any>(modeler, 'elementRegistry')
-        .getAll()
-        .some((element: { parent?: unknown }) => Boolean(element.parent));
+      const meaningful = this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
     } catch (error) {
       this.status = 'error';
@@ -163,6 +166,7 @@ class EditorController {
   destroy(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
+    if (this.#viewportFrame) cancelAnimationFrame(this.#viewportFrame);
     this.#searchIndexTimer = null;
     this.#paletteButton?.remove();
     this.#paletteButton = null;
@@ -378,7 +382,7 @@ class EditorController {
   }
 
   openSearch(): void {
-    this.#flushSearchIndex();
+    if (this.#searchIndexVersion !== this.diagramVersion) this.#flushSearchIndex();
     this.searchOpen = true;
     this.searchFocusToken += 1;
   }
@@ -495,6 +499,7 @@ class EditorController {
       const element = event.newSelection[0] ?? null;
       this.#selected = element;
       this.selection = element ? this.#snapshot(element) : null;
+      if (!element) this.quality = checkQuality(this.#lastElements);
     });
 
     eventBus.on('commandStack.changed', () => {
@@ -552,8 +557,8 @@ class EditorController {
     }
   }
 
-  async #exportXML(): Promise<string> {
-    const { xml } = await this.#modeler!.saveXML({ format: true });
+  async #exportXML(formatted = true): Promise<string> {
+    const { xml } = await this.#modeler!.saveXML({ format: formatted });
     return xml ?? '';
   }
 
@@ -567,11 +572,16 @@ class EditorController {
 
   async #autosave(): Promise<void> {
     if (!this.#modeler || !this.#storageAvailable) return;
+    const version = this.diagramVersion;
+    // Nothing changed since the last snapshot: skip a full XML serialization.
+    if (version === this.#lastAutosavedVersion) return;
     this.autosave = 'saving';
     try {
-      const xml = await this.#exportXML();
+      // Autosave is machine-readable only; skip the formatter for large diagrams.
+      const xml = await this.#exportXML(false);
       const updatedAt = Date.now();
       await saveDocument({ xml, name: this.fileName, updatedAt });
+      this.#lastAutosavedVersion = version;
       this.lastSavedAt = updatedAt;
       this.autosave = 'saved';
     } catch (error) {
@@ -585,28 +595,37 @@ class EditorController {
     const commandStack = getService(this.#modeler, 'commandStack');
     this.canUndo = commandStack.canUndo();
     this.canRedo = commandStack.canRedo();
-    const registry = getService<any>(this.#modeler, 'elementRegistry');
-    this.elementCount = registry
-      .getAll()
-      .filter((element: { parent?: unknown }) => Boolean(element.parent)).length;
-    this.quality = checkQuality(registry.getAll());
-    this.#decorateElementClasses();
+
+    // One registry snapshot feeds every consumer of this refresh.
+    const all = getService<any>(this.#modeler, 'elementRegistry').getAll() as DiagramElement[];
+    this.#lastElements = all;
+    let count = 0;
+    for (const element of all) if (element.parent) count += 1;
+    this.elementCount = count;
+    // The checklist is only rendered without a selection; skip the graph walk on edits.
+    if (!this.#selected) this.quality = checkQuality(all);
+    this.#decorateElementClasses(all);
     this.diagramVersion += 1;
-    this.#scheduleSearchIndex();
+
+    // The search index is only needed while the panel is open.
+    if (this.searchOpen) this.#scheduleSearchIndex();
   }
 
-  #decorateElementClasses(): void {
-    if (!this.#modeler) return;
-    const registry = getService<any>(this.#modeler, 'elementRegistry');
-
-    for (const element of registry.getAll() as DiagramElement[]) {
+  #decorateElementClasses(all: DiagramElement[]): void {
+    for (const element of all) {
       const gfx = element.gfx;
       if (!gfx?.classList) continue;
 
-      for (const name of ELEMENT_KIND_CLASSES) gfx.classList.remove(name);
       const kind = elementKind(element.type);
+      const terminate = isTerminateEvent(element);
+      const key = terminate ? kind + '|terminate' : kind;
+      // classList writes are the expensive part; skip elements that did not change kind.
+      if (this.#decorated.get(gfx) === key) continue;
+
+      for (const name of ELEMENT_KIND_CLASSES) gfx.classList.remove(name);
       if (kind) gfx.classList.add(kind);
-      if (isTerminateEvent(element)) gfx.classList.add('bpmn-kind-terminate');
+      if (terminate) gfx.classList.add('bpmn-kind-terminate');
+      this.#decorated.set(gfx, key);
     }
   }
 
@@ -618,22 +637,35 @@ class EditorController {
   }
 
   #syncViewport(): void {
-    if (!this.#modeler) return;
-    const viewbox = getService<any>(this.#modeler, 'canvas').viewbox();
-    this.viewport = {
-      x: viewbox.x,
-      y: viewbox.y,
-      width: viewbox.width,
-      height: viewbox.height
-    };
-    this.zoom = viewbox.scale;
+    // Pan/zoom fires many events per frame; coalesce them into one state update.
+    if (!this.#modeler || this.#viewportFrame) return;
+    this.#viewportFrame = requestAnimationFrame(() => {
+      this.#viewportFrame = 0;
+      if (!this.#modeler) return;
+      const viewbox = getService<any>(this.#modeler, 'canvas').viewbox();
+      const current = this.viewport;
+      if (
+        viewbox.x !== current.x ||
+        viewbox.y !== current.y ||
+        viewbox.width !== current.width ||
+        viewbox.height !== current.height
+      ) {
+        this.viewport = {
+          x: viewbox.x,
+          y: viewbox.y,
+          width: viewbox.width,
+          height: viewbox.height
+        };
+      }
+      if (viewbox.scale !== this.zoom) this.zoom = viewbox.scale;
+    });
   }
 
   #scheduleSearchIndex(): void {
     if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
     this.#searchIndexTimer = setTimeout(() => {
       this.#searchIndexTimer = null;
-      this.#refreshSearchIndex();
+      if (this.searchOpen) this.#refreshSearchIndex();
     }, 250);
   }
 
@@ -666,6 +698,7 @@ class EditorController {
     }
 
     this.#searchEntries = entries;
+    this.#searchIndexVersion = this.diagramVersion;
     if (this.searchOpen) this.setSearchQuery(this.searchQuery);
   }
 
@@ -680,7 +713,7 @@ class EditorController {
         if (!element.parent || element.labelTarget || rootOf(element) !== root) continue;
 
         if (element.waypoints?.length) {
-          edges.push({ points: element.waypoints.map((point) => ({ x: point.x, y: point.y })) });
+          edges.push({ points: element.waypoints });
           continue;
         }
 

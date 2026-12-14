@@ -37,11 +37,32 @@ export function searchEntries(
   return matches.slice(0, limit).map((match) => match.entry);
 }
 
+interface NormalizedEntry {
+  name: string;
+  id: string;
+  type: string;
+  documentation: string;
+}
+
+// Entries are stable objects, so lowercase fields once instead of on every keystroke.
+const normalized = new WeakMap<SearchEntry, NormalizedEntry>();
+
+function normalize(entry: SearchEntry): NormalizedEntry {
+  let cached = normalized.get(entry);
+  if (!cached) {
+    cached = {
+      name: entry.name.toLowerCase(),
+      id: entry.id.toLowerCase(),
+      type: entry.typeLabel.toLowerCase(),
+      documentation: (entry.documentation ?? '').toLowerCase()
+    };
+    normalized.set(entry, cached);
+  }
+  return cached;
+}
+
 function scoreEntry(entry: SearchEntry, needle: string): number {
-  const name = entry.name.toLowerCase();
-  const id = entry.id.toLowerCase();
-  const type = entry.typeLabel.toLowerCase();
-  const documentation = (entry.documentation ?? '').toLowerCase();
+  const { name, id, type, documentation } = normalize(entry);
 
   if (name === needle) return 100;
   if (name.startsWith(needle)) return 80;

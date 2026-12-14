@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench": "playwright test perf.spec.ts --reporter=line"
   },
   "dependencies": {
     "bpmn-js": "^18.33.1",

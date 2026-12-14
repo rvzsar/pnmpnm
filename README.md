@@ -36,6 +36,7 @@ npm run preview    # предпросмотр сборки
 npm run check      # svelte-check + TypeScript
 npm test           # юнит-тесты
 npm run test:e2e   # Playwright (нужен браузер)
+npm run bench      # импорт/поиск на диаграмме из 803 элементов
 ```
 
 ## Горячие клавиши
