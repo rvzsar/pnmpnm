@@ -1,6 +1,5 @@
 node_modules
 dist
-docs
 dev-dist
 .vercel
 test-results

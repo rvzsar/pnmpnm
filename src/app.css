@@ -10,6 +10,7 @@
   --accent: #2563eb;
   --accent-strong: #1d4ed8;
   --accent-text: #1d4ed8;
+  --accent-contrast: #ffffff;
   --accent-soft: #eef4ff;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
@@ -43,6 +44,7 @@
   --accent: #bd93f9;
   --accent-strong: #a77bf3;
   --accent-text: #d7b8ff;
+  --accent-contrast: #282a36;
   --accent-soft: rgba(189, 147, 249, 0.16);
   --danger: #ff5555;
   --danger-bg: rgba(255, 85, 85, 0.12);
@@ -126,61 +128,66 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 
 /* bpmn-js writes diagram colors as inline styles, so overrides need !important. */
-[data-theme='dark'] .djs-container .djs-visual > rect,
-[data-theme='dark'] .djs-container .djs-visual > circle,
-[data-theme='dark'] .djs-container .djs-visual > polygon {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-visual > rect,
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-visual > circle,
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-visual > polygon {
   fill: #44475a !important;
   stroke: #bd93f9 !important;
 }
 
-[data-theme='dark'] .djs-container .djs-visual > path {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-visual > path {
   stroke: #f8f8f2 !important;
 }
 
-[data-theme='dark'] .djs-container .djs-visual > text,
-[data-theme='dark'] .djs-container .djs-label {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-visual > text,
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-label {
   fill: #f8f8f2 !important;
 }
 
-[data-theme='dark'] .djs-container .djs-connection .djs-visual > path {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-connection .djs-visual > path {
   stroke: #8be9fd !important;
 }
 
-[data-theme='dark'] .djs-container marker path {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container marker path {
   fill: #8be9fd !important;
   stroke: #8be9fd !important;
 }
 
-[data-theme='dark'] .djs-container .djs-outline {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .djs-outline {
   stroke: #ff79c6 !important;
 }
 
 /* Semantic element classes are applied by the editor controller. */
-[data-theme='dark'] .djs-container .bpmn-kind-event .djs-visual > circle {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-event .djs-visual > circle {
   fill: #282a36 !important;
   stroke: #50fa7b !important;
 }
 
-[data-theme='dark'] .djs-container .bpmn-kind-gateway .djs-visual > polygon {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-terminate .djs-visual > circle + circle {
+  fill: #f8f8f2 !important;
+  stroke: #f8f8f2 !important;
+}
+
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-gateway .djs-visual > polygon {
   fill: #282a36 !important;
   stroke: #ff79c6 !important;
 }
 
-[data-theme='dark'] .djs-container .bpmn-kind-task .djs-visual > rect {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-task .djs-visual > rect {
   fill: #44475a !important;
   stroke: #bd93f9 !important;
 }
 
-[data-theme='dark'] .djs-container .bpmn-kind-data .djs-visual > path {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-data .djs-visual > path {
   fill: #44475a !important;
   stroke: #ffb86c !important;
 }
 
-[data-theme='dark'] .djs-container .bpmn-kind-annotation .djs-visual > path {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-annotation .djs-visual > path {
   stroke: #f1fa8c !important;
 }
 
-[data-theme='dark'] .djs-container .bpmn-kind-pool .djs-visual > rect {
+[data-theme='dark'] .bjs-container:not(.simulation) .djs-container .bpmn-kind-pool .djs-visual > rect {
   fill: #2f313f !important;
   stroke: #6272a4 !important;
 }

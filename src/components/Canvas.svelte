@@ -28,6 +28,12 @@
     <div class="canvas-error" role="alert">{editor.error}</div>
   {/if}
 
+  {#if editor.rootIsNested}
+    <button class="root-back" onclick={() => editor.goToParentRoot()}>
+      ← {editor.rootName || 'Вернуться'}
+    </button>
+  {/if}
+
   <Minimap />
   <SearchPanel />
   <WelcomeOverlay />
@@ -56,6 +62,26 @@
     background: var(--canvas-bg);
     color: var(--muted);
     font-size: 13px;
+  }
+
+  .root-back {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 4;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px var(--shadow);
+  }
+
+  .root-back:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .canvas-error {

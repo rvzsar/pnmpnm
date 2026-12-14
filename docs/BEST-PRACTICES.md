@@ -8,6 +8,7 @@ These are project rules, not general advice. Each rule has a reason.
 - **Never re-import XML to apply an edit.** Use `modeling.updateProperties()` / the command stack. Re-import rebuilds the whole SVG and resets undo history.
 - **Do not wrap the diagram in framework reactivity.** bpmn-js owns its DOM. Svelte renders the toolbar and panel only. No `$state` around the modeler instance or its elements.
 - **Keep third-party instances out of `$state`.** Svelte 5 deep-proxies plain objects/arrays; a proxied modeler or element graph is a correctness and performance hazard.
+- **Scope theme overrides away from simulation.** bpmn-js writes diagram colors inline; dark-theme rules need `!important` and must be scoped to `.bjs-container:not(.simulation)` so token simulation keeps control of active/inactive flows.
 - **Avoid CSS filters on the diagram.** `filter: drop-shadow(...)` on the SVG container made text measurement dramatically slower in [diagram-js#510](https://github.com/bpmn-io/diagram-js/issues/510). No SVG filters or expensive shadows on `.djs-container`.
 - **Text measurement is hot.** diagram-js now measures with canvas `measureText` instead of `getBBox`, but labels are still a major cost. Do not force layout thrash by reading geometry in a loop; batch reads and writes.
 - **Batch and debounce.** Autosave, search indexing, minimap redraw and linting run on idle/debounced timers, never per keystroke.

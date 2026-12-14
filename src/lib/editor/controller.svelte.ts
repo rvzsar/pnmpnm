@@ -82,9 +82,12 @@ class EditorController {
   #selected: BpmnElement | null = null;
   #fileHandle: FileSystemFileHandle | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  #autosaveQueue: Promise<void> = Promise.resolve();
   #paletteButton: HTMLButtonElement | null = null;
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
+  #storageAvailable = true;
+  #rootElement: DiagramElement | null = null;
   #searchEntries: SearchEntry[] = [];
   #minimapCache: {
     version: number;
@@ -117,6 +120,9 @@ class EditorController {
   viewport = $state<Viewbox>({ x: 0, y: 0, width: 0, height: 0 });
   diagramVersion = $state(0);
   theme = $state<Theme>(readTheme());
+  rootIsNested = $state(false);
+  rootName = $state('');
+  storageAvailable = $state(true);
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -128,7 +134,15 @@ class EditorController {
       this.#wire(modeler);
       this.#initPalette(container);
 
-      const stored = await loadDocument();
+      let stored: Awaited<ReturnType<typeof loadDocument>>;
+      try {
+        stored = await loadDocument();
+      } catch {
+        this.#storageAvailable = false;
+        this.storageAvailable = false;
+        this.autosave = 'error';
+      }
+
       this.fileName = stored?.name ?? 'process.bpmn';
       this.lastSavedAt = stored?.updatedAt ?? null;
       await modeler.importXML(stored?.xml ?? EMPTY_DIAGRAM_XML);
@@ -160,6 +174,10 @@ class EditorController {
   }
 
   async newDiagram(): Promise<void> {
+    if (!this.#modeler) {
+      this.error = 'Редактор ещё загружается, попробуйте снова.';
+      return;
+    }
     if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
     this.#fileHandle = null;
     this.fileName = 'process.bpmn';
@@ -169,6 +187,10 @@ class EditorController {
   }
 
   async open(): Promise<void> {
+    if (!this.#modeler) {
+      this.error = 'Редактор ещё загружается, попробуйте снова.';
+      return;
+    }
     if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
     try {
       const file = await openBpmnFile();
@@ -344,6 +366,13 @@ class EditorController {
     this.#fit();
   }
 
+  goToParentRoot(): void {
+    if (!this.#modeler) return;
+    const parent = this.#rootElement?.parent as DiagramElement | undefined;
+    if (!parent) return;
+    getService<any>(this.#modeler, 'canvas').setRootElement(parent);
+  }
+
   openSearch(): void {
     this.#flushSearchIndex();
     this.searchOpen = true;
@@ -474,6 +503,12 @@ class EditorController {
       this.#syncViewport();
     });
 
+    eventBus.on('root.set', (event: { element: DiagramElement }) => {
+      this.#rootElement = event.element ?? null;
+      this.rootIsNested = Boolean(event.element?.parent);
+      this.rootName = event.element?.businessObject?.name ?? '';
+    });
+
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
       this.simulationActive = event.active;
     });
@@ -521,12 +556,13 @@ class EditorController {
   #scheduleAutosave(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = setTimeout(() => {
-      void this.#autosave();
+      // Serialize writes so an older snapshot can never overwrite a newer one.
+      this.#autosaveQueue = this.#autosaveQueue.then(() => this.#autosave());
     }, 900);
   }
 
   async #autosave(): Promise<void> {
-    if (!this.#modeler) return;
+    if (!this.#modeler || !this.#storageAvailable) return;
     this.autosave = 'saving';
     try {
       const xml = await this.#exportXML();
@@ -563,10 +599,10 @@ class EditorController {
       const gfx = element.gfx;
       if (!gfx?.classList) continue;
 
+      for (const name of ELEMENT_KIND_CLASSES) gfx.classList.remove(name);
       const kind = elementKind(element.type);
-      for (const name of ELEMENT_KIND_CLASSES) {
-        gfx.classList.toggle(name, name === kind);
-      }
+      if (kind) gfx.classList.add(kind);
+      if (isTerminateEvent(element)) gfx.classList.add('bpmn-kind-terminate');
     }
   }
 
@@ -858,8 +894,15 @@ const ELEMENT_KIND_CLASSES = [
   'bpmn-kind-gateway',
   'bpmn-kind-data',
   'bpmn-kind-annotation',
-  'bpmn-kind-pool'
+  'bpmn-kind-pool',
+  'bpmn-kind-terminate'
 ] as const;
+
+function isTerminateEvent(element: DiagramElement): boolean {
+  const definitions = (element.businessObject as { eventDefinitions?: Array<{ $type?: string }> })
+    .eventDefinitions;
+  return Boolean(definitions?.some((definition) => definition.$type === 'bpmn:TerminateEventDefinition'));
+}
 
 function elementKind(type: string): string {
   if (type.includes('Event')) return 'bpmn-kind-event';
@@ -883,6 +926,7 @@ function minimapKind(type: string): 'task' | 'event' | 'gateway' | 'other' {
 }
 
 function readTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light';
   try {
     const stored = localStorage.getItem('bpm.theme');
     if (stored === 'dark' || stored === 'light') return stored;

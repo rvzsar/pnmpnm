@@ -101,4 +101,18 @@ describe('checkQuality', () => {
     expect(gatewayCheck?.ok).toBe(false);
     expect(gatewayCheck?.hint).toContain('Решение?');
   });
+
+  it('treats a boundary event with an outgoing flow as connected', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const boundary = node('Boundary', 'bpmn:BoundaryEvent');
+    const end = node('End', 'bpmn:EndEvent');
+    connect(start, task);
+    connect(task, end);
+    connect(boundary, end);
+
+    const checks = checkQuality([start, task, boundary, end] as never[]);
+
+    expect(checks.find((check) => check.id === 'connected')?.ok).toBe(true);
+  });
 });

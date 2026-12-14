@@ -41,7 +41,7 @@ src/
 
 ## Ownership
 
-- `EditorController` owns the `BpmnModeler` instance, the selected element, the file handle and the autosave timer.
+- `EditorController` owns the `BpmnModeler` instance, the selected element, the file handle, the autosave timer, the debounced search index and the minimap snapshot cache.
 - The modeler instance and the selected element are **plain fields**, never `$state`.
 - Reactive state is limited to primitives/snapshots: selection snapshot, canUndo/canRedo, dirty, file name, status, zoom, element count, autosave state.
 - Components never call `modeler.get()` directly; they call controller methods.
@@ -78,7 +78,7 @@ interface StoredDocument {
 }
 ```
 
-Autosave is debounced (900 ms) and never clears the "unsaved to file" flag; it is a crash-recovery mechanism, not a file save.
+Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite newer ones, and never clears the "unsaved to file" flag; it is a crash-recovery mechanism, not a file save. If IndexedDB is unavailable the editor still loads, disables autosave and reports it in the status bar.
 
 ## Performance budget
 

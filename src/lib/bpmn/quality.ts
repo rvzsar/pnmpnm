@@ -50,6 +50,8 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
     const outgoing = element.outgoing?.length ?? 0;
     if (element.type === 'bpmn:StartEvent') return outgoing > 0;
     if (element.type === 'bpmn:EndEvent') return incoming > 0;
+    // Boundary events are attached to an activity and have no incoming flow.
+    if (element.type === 'bpmn:BoundaryEvent') return outgoing > 0;
     return incoming > 0 && outgoing > 0;
   });
 

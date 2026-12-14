@@ -11,6 +11,9 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = editor.theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', editor.theme === 'dark' ? '#282a36' : '#0b1220');
   });
 
   onMount(() => {
@@ -32,6 +35,7 @@
         !event.altKey &&
         !editable &&
         editor.selection &&
+        (target === document.body || target?.closest('.djs-container')) &&
         !document.querySelector('.djs-popup, [role="dialog"]')
       ) {
         event.preventDefault();
@@ -46,14 +50,26 @@
         editor.openSearch();
       } else if (key === 's') {
         event.preventDefault();
+        const active = document.activeElement as HTMLElement | null;
+        if (active?.closest('.panel')) active.blur();
         void editor.save();
       } else if (key === 'o') {
         event.preventDefault();
         void editor.open();
       }
     };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!editor.dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
     window.addEventListener('keydown', onKeydown);
-    return () => window.removeEventListener('keydown', onKeydown);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('keydown', onKeydown);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
   });
 </script>
 

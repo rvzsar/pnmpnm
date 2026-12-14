@@ -2,7 +2,6 @@
   import { editor, type MinimapSnapshot, type Theme } from '../lib/editor/controller.svelte';
   import {
     fitBounds,
-    intersectRect,
     mapRect,
     toDiagram,
     toMinimap
@@ -26,10 +25,10 @@
   > = {
     light: {
       background: '#ffffff',
-      shape: '#94a3b8',
-      event: '#f59e0b',
-      gateway: '#8b5cf6',
-      edge: '#cbd5e1',
+      shape: '#64748b',
+      event: '#b45309',
+      gateway: '#7c3aed',
+      edge: '#7c8798',
       viewport: '#2563eb',
       viewportFill: 'rgba(37, 99, 235, 0.12)'
     },
@@ -157,25 +156,26 @@
     context.restore();
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const viewport = intersectRect(mapRect(snapshot.viewbox, transform), {
-      x: 0,
-      y: 0,
-      width: WIDTH,
-      height: HEIGHT
-    });
+    const raw = mapRect(snapshot.viewbox, transform);
+    const width = Math.min(raw.width, WIDTH);
+    const height = Math.min(raw.height, HEIGHT);
+    const viewport = {
+      x: Math.max(0, Math.min(raw.x, WIDTH - width)),
+      y: Math.max(0, Math.min(raw.y, HEIGHT - height)),
+      width,
+      height
+    };
 
-    if (viewport) {
-      context.fillStyle = colors.viewportFill;
-      context.fillRect(viewport.x, viewport.y, viewport.width, viewport.height);
-      context.strokeStyle = colors.viewport;
-      context.lineWidth = 1.5;
-      context.strokeRect(
-        viewport.x + 0.75,
-        viewport.y + 0.75,
-        Math.max(0, viewport.width - 1.5),
-        Math.max(0, viewport.height - 1.5)
-      );
-    }
+    context.fillStyle = colors.viewportFill;
+    context.fillRect(viewport.x, viewport.y, viewport.width, viewport.height);
+    context.strokeStyle = colors.viewport;
+    context.lineWidth = 1.5;
+    context.strokeRect(
+      viewport.x + 0.75,
+      viewport.y + 0.75,
+      Math.max(0, viewport.width - 1.5),
+      Math.max(0, viewport.height - 1.5)
+    );
   }
 
   function navigate(event: MouseEvent): void {

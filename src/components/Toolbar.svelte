@@ -41,8 +41,20 @@
   </div>
 
   <div class="group">
-    <button onclick={() => void editor.newDiagram()} title="Новая диаграмма">Создать</button>
-    <button onclick={() => void editor.open()} title="Открыть (Ctrl+O)">Открыть</button>
+    <button
+      onclick={() => void editor.newDiagram()}
+      title="Новая диаграмма"
+      disabled={editor.status === 'loading'}
+    >
+      Создать
+    </button>
+    <button
+      onclick={() => void editor.open()}
+      title="Открыть (Ctrl+O)"
+      disabled={editor.status === 'loading'}
+    >
+      Открыть
+    </button>
     <button class="primary" onclick={() => void editor.save()} title="Сохранить (Ctrl+S)" disabled={!ready}>
       Сохранить
     </button>
@@ -173,7 +185,7 @@
 
   button.primary {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-contrast);
   }
 
   button.primary:hover:not(:disabled) {

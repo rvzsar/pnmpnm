@@ -192,3 +192,77 @@ test('keeps the diagram readable in the dark theme', async ({ page }) => {
   expect(colors.taskStroke).toBe('rgb(189, 147, 249)');
   expect(colors.label).toBe('rgb(248, 248, 242)');
 });
+
+test('commits the focused property field before Ctrl+S', async ({ page }) => {
+  await page.addInitScript(() => {
+    const saved: string[] = [];
+    (window as unknown as { __saved: string[] }).__saved = saved;
+    (window as unknown as { showSaveFilePicker: unknown }).showSaveFilePicker = async () => ({
+      name: 'review.bpmn',
+      createWritable: async () => ({
+        write: async (text: string) => saved.push(text),
+        close: async () => undefined
+      })
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Task_1"]').click();
+
+  const name = page.locator('.panel input[type="text"]').first();
+  await name.fill('Новое имя');
+  await page.keyboard.press('Control+s');
+
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __saved: string[] }).__saved.at(-1) ?? ''))
+    .toContain('Новое имя');
+});
+
+test('keeps Tab focus navigation in the toolbar', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Task_1"]').click();
+
+  const count = await page.locator('.djs-element').count();
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).focus();
+  await page.keyboard.press('Tab');
+
+  await expect(page.getByRole('button', { name: 'Экспорт' })).toBeFocused();
+  await expect(page.locator('.djs-element')).toHaveCount(count);
+});
+
+test('keeps simulation flow states visible in the dark theme', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование/ }).click();
+  await page.getByRole('button', { name: 'Тёмная тема' }).click();
+
+  await page.locator('[data-element-id="StartEvent_1"]').click();
+  await page.getByRole('button', { name: 'Симуляция' }).click();
+  await page.locator('.bts-context-pad[title="Запустить событие"]:not(.hidden)').first().click();
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const rect = document.querySelector('[data-element-id="Task_1"] .djs-visual > rect');
+        return rect ? getComputedStyle(rect).stroke : '';
+      })
+    )
+    .toBe('rgb(248, 248, 242)');
+});
+
+test('starts the editor when IndexedDB is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      }
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.locator('.djs-palette')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'С чего начать?' })).toBeVisible();
+  await expect(page.locator('.statusbar')).toContainText('Автосохранение недоступно');
+});

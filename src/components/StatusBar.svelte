@@ -10,7 +10,9 @@
   }
 
   const autosaveLabel = $derived(
-    editor.autosave === 'saving'
+    !editor.storageAvailable
+      ? 'Автосохранение недоступно'
+      : editor.autosave === 'saving'
       ? 'Автосохранение…'
       : editor.autosave === 'saved'
         ? 'Сохранено'

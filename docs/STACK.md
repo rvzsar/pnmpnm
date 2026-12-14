@@ -1,6 +1,6 @@
 # Stack decisions
 
-Status: accepted for v0.1. Last reviewed: 2026-12-08.
+Status: accepted for v0.1. Last reviewed: 2026-12-14 against the installed `package.json` tree.
 
 ## Summary
 

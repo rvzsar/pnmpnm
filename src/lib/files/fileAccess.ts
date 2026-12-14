@@ -1,3 +1,5 @@
+import { ensureExtension } from './fileName';
+
 export interface OpenedFile {
   name: string;
   text: string;
@@ -88,8 +90,9 @@ export async function saveBpmnFile(
     throw error;
   }
 
-  downloadText(text, suggestedName);
-  return { name: suggestedName };
+  const name = ensureExtension(suggestedName);
+  downloadText(text, name);
+  return { name };
 }
 
 export function downloadText(text: string, name: string, mime = 'application/xml'): void {
