@@ -209,6 +209,7 @@ class EditorController {
     const template = findTemplate(id);
     if (!template) return;
     await this.#import(template.xml);
+    this.#fileHandle = null;
     this.fileName = template.fileName;
     this.welcomeVisible = false;
     this.dirty = true;
@@ -247,6 +248,7 @@ class EditorController {
       if (result.handle) this.#fileHandle = result.handle;
       this.fileName = result.name;
       this.dirty = false;
+      this.error = null;
     } catch (error) {
       this.error = message(error);
     }
@@ -257,6 +259,7 @@ class EditorController {
     try {
       const { svg } = await this.#modeler.saveSVG();
       downloadText(cleanBpmnSvg(svg ?? ''), `${baseName(this.fileName)}.svg`, 'image/svg+xml');
+      this.error = null;
     } catch (error) {
       this.error = message(error);
     }
@@ -268,6 +271,7 @@ class EditorController {
       const { svg } = await this.#modeler.saveSVG();
       const png = await svgToPng(cleanBpmnSvg(svg ?? ''), 2);
       downloadBlob(png, `${baseName(this.fileName)}.png`);
+      this.error = null;
     } catch (error) {
       this.error = message(error);
     }
@@ -671,8 +675,9 @@ class EditorController {
 
     if (this.#modeler) {
       const registry = getService<any>(this.#modeler, 'elementRegistry');
+      const root = getService<any>(this.#modeler, 'canvas').getRootElement();
       for (const element of registry.getAll() as DiagramElement[]) {
-        if (!element.parent || element.labelTarget) continue;
+        if (!element.parent || element.labelTarget || rootOf(element) !== root) continue;
 
         if (element.waypoints?.length) {
           edges.push({ points: element.waypoints.map((point) => ({ x: point.x, y: point.y })) });
@@ -897,6 +902,12 @@ const ELEMENT_KIND_CLASSES = [
   'bpmn-kind-pool',
   'bpmn-kind-terminate'
 ] as const;
+
+function rootOf(element: DiagramElement): DiagramElement | null {
+  let current: DiagramElement | undefined = element;
+  while (current?.parent) current = current.parent as DiagramElement;
+  return current ?? null;
+}
 
 function isTerminateEvent(element: DiagramElement): boolean {
   const definitions = (element.businessObject as { eventDefinitions?: Array<{ $type?: string }> })

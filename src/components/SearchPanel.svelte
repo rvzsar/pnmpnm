@@ -12,6 +12,14 @@
     }
   });
 
+  $effect(() => {
+    const index = editor.searchIndex;
+    if (!editor.searchOpen) return;
+    document
+      .querySelectorAll('.search-panel .results button')
+      [index]?.scrollIntoView({ block: 'nearest' });
+  });
+
   function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();

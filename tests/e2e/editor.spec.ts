@@ -232,7 +232,7 @@ test('keeps Tab focus navigation in the toolbar', async ({ page }) => {
   await expect(page.locator('.djs-element')).toHaveCount(count);
 });
 
-test('keeps simulation flow states visible in the dark theme', async ({ page }) => {
+test('lets the token simulation control diagram colors in the dark theme', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Согласование/ }).click();
   await page.getByRole('button', { name: 'Тёмная тема' }).click();

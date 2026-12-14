@@ -45,6 +45,7 @@ src/
 - The modeler instance and the selected element are **plain fields**, never `$state`.
 - Reactive state is limited to primitives/snapshots: selection snapshot, canUndo/canRedo, dirty, file name, status, zoom, element count, autosave state.
 - Components never call `modeler.get()` directly; they call controller methods.
+- Entering a collapsed subprocess switches the diagram-js root; `Canvas.svelte` shows a back control driven by the controller, and the minimap only renders the active root.
 
 ## Data flow
 
