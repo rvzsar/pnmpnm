@@ -103,7 +103,7 @@ Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite n
 - Pan/zoom state updates are coalesced into one `requestAnimationFrame`; the minimap rebuilds inside its draw frame, not during the Svelte flush.
 - Autosave skips unchanged diagram versions and serializes without pretty-printing; file saves keep formatting.
 
-`npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line). The same test runs in CI with generous regression thresholds.
+`npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line). Reference run: ~300 ms end-to-end import and ~50 ms search for 803 elements. The same test runs in CI with generous regression thresholds.
 
 ## Known bottlenecks and roadmap
 
