@@ -65,7 +65,9 @@ async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
     ({ text, fileName }) => {
       const state = window as unknown as { __picks: number };
       state.__picks = 0;
-      (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async () => {
+      Object.defineProperty(window, 'showOpenFilePicker', {
+        configurable: true,
+        value: async () => {
         state.__picks += 1;
         return [
         {
@@ -78,8 +80,9 @@ async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
             close: async () => undefined
           })
         }
-      ];
-      };
+        ];
+        }
+      });
     },
     { text: xml, fileName: name }
   );
@@ -162,13 +165,13 @@ test('opens a very large diagram read-only and allows an explicit override', asy
   await page.addInitScript(() => {
     const saved: string[] = [];
     (window as unknown as { __saved: string[] }).__saved = saved;
-    (window as unknown as { showSaveFilePicker: unknown }).showSaveFilePicker = async () => ({
+    Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: async () => ({
       name: 'readonly.bpmn',
       createWritable: async () => ({
         write: async (text: string) => saved.push(text),
         close: async () => undefined
       })
-    });
+    }) });
   });
   await page.goto('/');
   await expect(page.locator('.djs-palette')).toBeVisible();
