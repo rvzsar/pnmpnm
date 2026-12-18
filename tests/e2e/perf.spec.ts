@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Heavy diagrams must not compete for CPU with each other on CI runners.
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(60000);
+
 function buildLargeDiagram(taskCount: number): string {
   const elements: string[] = [];
   const shapes: string[] = [];

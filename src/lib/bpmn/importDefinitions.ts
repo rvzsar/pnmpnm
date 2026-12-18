@@ -31,7 +31,10 @@ export async function parseBpmnInWorker(xml: string): Promise<ParsedDefinitions>
 
   try {
     return await new Promise<ParsedDefinitions>((resolve, reject) => {
+      // A broken or stalled worker must never block the import forever.
+      const timer = setTimeout(() => reject(new Error('Worker parse timeout')), 15000);
       worker.onmessage = (event: MessageEvent<ParseResponse>) => {
+        clearTimeout(timer);
         const data = event.data;
         if (data.ok) {
           resolve({ definitions: data.definitions, warnings: data.warnings });
@@ -40,6 +43,7 @@ export async function parseBpmnInWorker(xml: string): Promise<ParsedDefinitions>
         reject(data.parse ? new BpmnParseError(data.error) : new Error(data.error));
       };
       worker.onerror = (event) => {
+        clearTimeout(timer);
         reject(new Error(event.message || 'Не удалось запустить разбор BPMN.'));
       };
       worker.postMessage({ xml });
