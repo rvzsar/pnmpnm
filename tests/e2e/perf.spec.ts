@@ -117,8 +117,19 @@ test('imports a large diagram through the parse worker', async ({ page }, testIn
   await page.goto('/');
   await expect(page.locator('.djs-palette')).toBeVisible();
 
+  page.on('pageerror', (error) => console.log('DIAG pageerror', error.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') console.log('DIAG console', msg.text());
+  });
   const importStarted = Date.now();
   await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  await page.waitForTimeout(2000);
+  console.log(
+    'DIAG state',
+    await page.locator('.statusbar').innerText(),
+    await page.locator('.canvas-error').allInnerTexts(),
+    await page.locator('.overview-canvas').count()
+  );
   await expect(page.locator('[data-element-id="End"]')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.statusbar')).toContainText('2003 элемента');
   const importMs = Date.now() - importStarted;
