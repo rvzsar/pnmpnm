@@ -4,6 +4,7 @@
   import BeginnerTour from './BeginnerTour.svelte';
   import Minimap from './Minimap.svelte';
   import OverviewCanvas from './OverviewCanvas.svelte';
+  import RecoveryNotice from './RecoveryNotice.svelte';
   import SearchPanel from './SearchPanel.svelte';
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
@@ -55,6 +56,8 @@
       ← {editor.rootName || 'Вернуться'}
     </button>
   {/if}
+
+  <RecoveryNotice />
 
   {#if !editor.overviewMode}
     <Minimap />

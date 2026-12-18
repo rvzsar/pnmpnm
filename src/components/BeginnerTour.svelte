@@ -1,12 +1,22 @@
 <script lang="ts">
   import { editor } from '../lib/editor/controller.svelte';
 
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape' && editor.tourVisible) {
+      event.preventDefault();
+      editor.dismissTour();
+    }
+  };
+
   const steps = [
     { title: 'Добавьте первый элемент', text: 'Перетащите фигуру из палитры слева на холст.' },
     { title: 'Соедините шаги', text: 'Потяните от края одной фигуры к другой — появится поток.' },
     { title: 'Настройте свойства', text: 'Выберите элемент и заполните поля в панели справа.' }
   ];
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 {#if editor.tourVisible}
   <div class="tour" role="dialog" aria-label="Подсказки для новичка">

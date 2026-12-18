@@ -21,7 +21,7 @@ import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
 import { baseName } from '../files/fileName';
-import { loadDocument, saveDocument } from '../storage/autosave';
+import { clearDocument, loadDocument, saveDocument } from '../storage/autosave';
 
 export interface SelectionSnapshot {
   id: string;
@@ -157,6 +157,8 @@ class EditorController {
   overview = $state.raw<OverviewData | null>(null);
   overviewFocusId = $state('');
   overviewFocusToken = $state(0);
+  recoveryVisible = $state(false);
+  recoveryAt = $state<number | null>(null);
   #readOnlyOptOut = false;
 
   /** Overview mode: hide labels before they become unreadable and paint-heavy. */
@@ -197,6 +199,10 @@ class EditorController {
         ? (this.overview?.entries.length ?? 0) > 0
         : this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
+      if (stored) {
+        this.recoveryVisible = true;
+        this.recoveryAt = stored.updatedAt;
+      }
     } catch (error) {
       this.status = 'error';
       this.error = message(error);
@@ -259,6 +265,22 @@ class EditorController {
     this.fileName = template.fileName;
     this.welcomeVisible = false;
     this.dirty = true;
+  }
+
+  dismissRecovery(): void {
+    this.recoveryVisible = false;
+  }
+
+  async discardRecovery(): Promise<void> {
+    this.recoveryVisible = false;
+    try {
+      await clearDocument();
+      this.lastSavedAt = null;
+      await this.#import(EMPTY_DIAGRAM_XML);
+      this.welcomeVisible = true;
+    } catch (error) {
+      this.error = message(error);
+    }
   }
 
   dismissWelcome(): void {

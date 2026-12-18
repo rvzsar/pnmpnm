@@ -23,6 +23,8 @@
   let dragging = $state(false);
   let moved = false;
   let last = { x: 0, y: 0 };
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchDistance = 0;
 
   $effect(() => {
     const theme = editor.theme;
@@ -272,14 +274,49 @@
     return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
   }
 
+  function pointerDistance(): number {
+    const [first, second] = [...pointers.values()];
+    return first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
+  }
+
+  function pointerCenter(): { x: number; y: number } {
+    const values = [...pointers.values()];
+    const count = values.length || 1;
+    return {
+      x: values.reduce((sum, point) => sum + point.x, 0) / count,
+      y: values.reduce((sum, point) => sum + point.y, 0) / count
+    };
+  }
+
   function onPointerDown(event: PointerEvent): void {
-    dragging = true;
-    moved = false;
-    last = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas?.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
+      dragging = true;
+      moved = false;
+      last = { x: event.clientX, y: event.clientY };
+      return;
+    }
+    dragging = false;
+    moved = true;
+    pinchDistance = pointerDistance();
   }
 
   function onPointerMove(event: PointerEvent): void {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointers.size >= 2) {
+      const distance = pointerDistance();
+      if (pinchDistance && distance && canvas) {
+        const center = pointerCenter();
+        const rect = canvas.getBoundingClientRect();
+        zoomAt(center.x - rect.left, center.y - rect.top, distance / pinchDistance);
+      }
+      pinchDistance = distance;
+      return;
+    }
+
     if (!dragging) return;
     const dx = event.clientX - last.x;
     const dy = event.clientY - last.y;
@@ -290,9 +327,11 @@
   }
 
   function onPointerUp(event: PointerEvent): void {
-    if (!dragging) return;
-    dragging = false;
+    if (!pointers.delete(event.pointerId)) return;
     canvas?.releasePointerCapture(event.pointerId);
+    if (pointers.size < 2) pinchDistance = 0;
+    if (pointers.size || !dragging) return;
+    dragging = false;
     if (moved) return;
     const id = hitTest(toDiagram(event));
     if (id) editor.selectOverviewElement(id);
@@ -329,6 +368,8 @@
   onkeydown={onKeydown}
 ></canvas>
 
+<div class="overview-hint">Перетащите, чтобы перемещаться · колесо или щипок — масштаб</div>
+
 <style>
   .overview-canvas {
     position: absolute;
@@ -338,6 +379,19 @@
     display: block;
     cursor: grab;
     touch-action: none;
+  }
+
+  .overview-hint {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 5;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 11.5px;
+    pointer-events: none;
   }
 
   .overview-canvas.dragging {

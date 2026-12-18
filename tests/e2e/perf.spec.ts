@@ -186,8 +186,8 @@ test('opens a very large diagram read-only and allows an explicit override', asy
   await page.keyboard.press('Escape');
   const name = page.locator('.panel input[type="text"]').first();
   await expect(name).toHaveValue('Задача 1');
-  await name.fill('Изменено');
-  await name.press('Tab');
+  expect(await page.locator('.panel-body').getAttribute('inert')).not.toBeNull();
+  await expect(page.locator('.statusbar')).toContainText('Быстрый просмотр');
 
   // The saved XML must still contain the original name.
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
@@ -203,4 +203,12 @@ test('opens a very large diagram read-only and allows an explicit override', asy
   await page.getByRole('button', { name: 'Разрешить редактирование' }).click();
   await expect(page.locator('.read-only-note')).toHaveCount(0);
   await expect(page.locator('.djs-palette')).toBeVisible();
+});
+
+test('offers an explicit choice for a recovered autosave', async ({ page }) => {
+  await loadViaAutosave(page, buildLargeDiagram(10), 'recover.bpmn');
+  await expect(page.locator('.recovery')).toBeVisible();
+  await page.getByRole('button', { name: 'Начать заново' }).click();
+  await expect(page.locator('.recovery')).toHaveCount(0);
+  await expect(page.locator('.welcome')).toBeVisible();
 });

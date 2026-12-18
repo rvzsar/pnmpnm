@@ -60,6 +60,12 @@ These are project rules, not general advice. Each rule has a reason.
 - Precache the shell and the modeler chunk for offline use; raise `maximumFileSizeToCacheInBytes` if the modeler chunk grows.
 - Test offline mode in Playwright before shipping.
 
+## Accessibility
+
+- Modal dialogs must trap Tab focus, focus their first control and close on Escape; one Escape must not close two stacked dialogs.
+- Inert or disable controls that cannot act (read-only panels); never accept input that is silently discarded.
+- Show the current interaction mode in both the status bar and the affected panel, not only in a toast.
+
 ## Large diagrams
 
 - Never post moddle elements to a worker directly. References are non-enumerable and methods live on prototypes, so use `serializeModdleGraph` / `hydrateModdleGraph`.

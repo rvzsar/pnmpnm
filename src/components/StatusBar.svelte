@@ -33,6 +33,11 @@
     {editor.fileName}
     {#if editor.dirty}<span class="dot" title="Есть несохранённые изменения"></span>{/if}
   </span>
+  {#if editor.overviewMode}
+    <span class="chip">Быстрый просмотр</span>
+  {:else if editor.readOnly}
+    <span class="chip">Только просмотр</span>
+  {/if}
   <span>{editor.elementCount} {elementWord(editor.elementCount)}</span>
   <span>{Math.round(editor.zoom * 100)}%</span>
   <span class="spacer"></span>
@@ -55,6 +60,14 @@
     background: var(--panel);
     color: var(--muted);
     font-size: 11.5px;
+  }
+
+  .chip {
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 11px;
   }
 
   .file {

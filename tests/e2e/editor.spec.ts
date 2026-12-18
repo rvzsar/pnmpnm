@@ -291,3 +291,21 @@ test('updates search results incrementally when an element is renamed', async ({
   await search.fill('Task_1');
   await expect(page.locator('.search-panel .empty')).toContainText('Ничего не найдено');
 });
+
+test('traps focus in the welcome dialog and closes dialogs with Escape', async ({ page }) => {
+  await page.goto('/');
+  const welcome = page.locator('.welcome-card');
+  await expect(welcome).toBeVisible();
+
+  for (let step = 0; step < 8; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.welcome-card')))).toBe(true);
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.welcome')).toHaveCount(0);
+  const tour = page.getByRole('dialog', { name: 'Подсказки для новичка' });
+  await expect(tour).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tour).toHaveCount(0);
+});

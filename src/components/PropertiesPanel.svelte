@@ -61,7 +61,13 @@
       <p>Выберите элемент на холсте, чтобы редактировать его свойства.</p>
     </div>
   {:else}
-    <div class="panel-body">
+    {#if editor.readOnly}
+      <div class="readonly-note">
+        {editor.overviewMode ? 'Быстрый просмотр' : 'Только просмотр'} — свойства доступны для чтения.
+        Нажмите «Разрешить редактирование», чтобы менять схему.
+      </div>
+    {/if}
+    <div class="panel-body" inert={editor.readOnly}>
       <div class="meta">
         <span class="badge">{editor.selection.typeLabel}</span>
         <code title="ID элемента">{editor.selection.id}</code>
@@ -324,6 +330,17 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .readonly-note {
+    margin: 14px 16px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
   }
 
   .simulation-note {

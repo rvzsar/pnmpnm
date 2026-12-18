@@ -1,11 +1,18 @@
 <script lang="ts">
   import { TEMPLATES } from '../lib/bpmn/templates';
   import { editor } from '../lib/editor/controller.svelte';
+  import { focusTrap } from '../lib/ui/focusTrap';
 </script>
 
 {#if editor.welcomeVisible}
   <div class="welcome">
-    <div class="welcome-card" role="dialog" aria-labelledby="welcome-title">
+    <div
+      class="welcome-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      use:focusTrap={() => editor.dismissWelcome()}
+    >
       <h2 id="welcome-title">С чего начать?</h2>
       <p>Соберите первый процесс из готового примера или откройте свою схему.</p>
 
