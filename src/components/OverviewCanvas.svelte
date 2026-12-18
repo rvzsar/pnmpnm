@@ -41,7 +41,13 @@
   });
 
   onMount(() => {
-    editor.setOverviewControls({ zoomIn: () => zoomAtCenter(1.2), zoomOut: () => zoomAtCenter(1 / 1.2), fit, focus });
+    editor.setOverviewControls({
+      zoomIn: () => zoomAtCenter(1.2),
+      zoomOut: () => zoomAtCenter(1 / 1.2),
+      fit,
+      focus,
+      toPng
+    });
     const element = canvas?.parentElement;
     if (element && typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => {
@@ -109,6 +115,25 @@
       y: height / 2 - (shape.y + shape.height / 2) * view.scale
     };
     scheduleDraw();
+  }
+
+  function toPng(): string | null {
+    if (!canvas || !width || !height) return null;
+    const saved = { ...view };
+    const bounds = editor.overview?.bounds;
+    if (bounds && bounds.width && bounds.height) {
+      const scale = Math.min(width / bounds.width, height / bounds.height) * 0.95;
+      view = {
+        scale,
+        x: width / 2 - (bounds.x + bounds.width / 2) * scale,
+        y: height / 2 - (bounds.y + bounds.height / 2) * scale
+      };
+    }
+    draw();
+    const url = canvas.toDataURL('image/png');
+    view = saved;
+    draw();
+    return url;
   }
 
   function scheduleDraw(): void {

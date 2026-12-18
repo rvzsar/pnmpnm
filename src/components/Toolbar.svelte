@@ -65,8 +65,8 @@
         aria-haspopup="menu"
         aria-expanded={exportOpen}
         onclick={() => (exportOpen = !exportOpen)}
-        title={editor.overviewMode ? 'Экспорт после включения редактирования' : 'Экспорт'}
-        disabled={!ready || editor.overviewMode}
+        title="Экспорт"
+        disabled={!ready}
       >
         Экспорт
       </button>

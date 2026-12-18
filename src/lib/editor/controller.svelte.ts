@@ -14,6 +14,7 @@ import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
 import { buildOverview } from '../overview/build';
 import type { OverviewData } from '../overview/types';
+import { overviewToSvg } from '../overview/exportSvg';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
 import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
 import { contentBounds } from '../minimap/geometry';
@@ -115,6 +116,7 @@ class EditorController {
     zoomOut: () => void;
     fit: () => void;
     focus: (id: string) => void;
+    toPng: () => string | null;
   } | null = null;
   #minimapCache: {
     version: number;
@@ -298,7 +300,13 @@ class EditorController {
 
   async exportSvg(): Promise<void> {
     if (this.overviewMode) {
-      this.error = 'Экспорт доступен после включения редактирования.';
+      if (!this.overview) return;
+      downloadText(
+        overviewToSvg(this.overview),
+        `${baseName(this.fileName)}.svg`,
+        'image/svg+xml'
+      );
+      this.error = null;
       return;
     }
     if (!this.#modeler) return;
@@ -313,7 +321,14 @@ class EditorController {
 
   async exportPng(): Promise<void> {
     if (this.overviewMode) {
-      this.error = 'Экспорт доступен после включения редактирования.';
+      const url = this.#overviewControls?.toPng();
+      if (!url) {
+        this.error = 'Не удалось подготовить PNG.';
+        return;
+      }
+      const blob = await (await fetch(url)).blob();
+      downloadBlob(blob, `${baseName(this.fileName)}.png`);
+      this.error = null;
       return;
     }
     if (!this.#modeler) return;
@@ -351,9 +366,21 @@ class EditorController {
     this.status = 'loading';
     this.error = null;
     try {
-      await this.#openXml(this.#overviewXml, true);
+      if (this.#overviewGraph) {
+        try {
+          await this.#importGraph(this.#overviewGraph);
+        } catch (error) {
+          console.warn('Cached worker import failed, retrying on the main thread.', error);
+          await this.#modeler!.importXML(this.#overviewXml);
+        }
+      } else {
+        await this.#modeler!.importXML(this.#overviewXml);
+      }
       this.overviewMode = false;
       this.overview = null;
+      this.#overviewGraph = null;
+      this.#overviewXml = '';
+      this.#overviewNodes.clear();
       this.#overviewControls = null;
       this.#selected = null;
       this.selection = null;
@@ -465,6 +492,7 @@ class EditorController {
     zoomOut: () => void;
     fit: () => void;
     focus: (id: string) => void;
+    toPng: () => string | null;
   } | null): void {
     this.#overviewControls = controls;
   }
@@ -754,15 +782,13 @@ class EditorController {
     );
   }
 
-  async #openXml(xml: string, forceSvg = false): Promise<void> {
+  async #openXml(xml: string): Promise<void> {
     const parsed = await this.#parseXML(xml);
     if (parsed) {
-      if (!forceSvg) {
-        const overview = buildOverview(parsed);
-        if (overview.size > LARGE_DIAGRAM_LIMIT) {
-          this.#enterOverview(xml, parsed, overview);
-          return;
-        }
+      const overview = buildOverview(parsed);
+      if (overview.size > LARGE_DIAGRAM_LIMIT) {
+        this.#enterOverview(xml, parsed, overview);
+        return;
       }
       try {
         await this.#importGraph(parsed);

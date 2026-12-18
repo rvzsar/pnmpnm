@@ -164,6 +164,17 @@ test('opens a very large diagram read-only and allows an explicit override', asy
   for (let step = 0; step < 5; step += 1) await zoomIn.click();
   await expect(zoomLabel).not.toHaveText(before);
 
+  // Export works from the overview without importing the diagram into SVG DOM.
+  const pngDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Экспорт' }).click();
+  await page.getByRole('menuitem', { name: /PNG/ }).click();
+  expect((await pngDownload).suggestedFilename()).toMatch(/\.png$/);
+
+  const svgDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Экспорт' }).click();
+  await page.getByRole('menuitem', { name: /SVG/ }).click();
+  expect((await svgDownload).suggestedFilename()).toMatch(/\.svg$/);
+
   // A property edit must not reach the model while read-only.
   await page.keyboard.press('Control+f');
   const search = page.locator('.search-panel input');
