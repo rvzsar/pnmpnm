@@ -63,7 +63,11 @@ function buildLargeDiagram(taskCount: number): string {
 async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
   await page.addInitScript(
     ({ text, fileName }) => {
-      (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async () => [
+      const state = window as unknown as { __picks: number };
+      state.__picks = 0;
+      (window as unknown as { showOpenFilePicker: unknown }).showOpenFilePicker = async () => {
+        state.__picks += 1;
+        return [
         {
           name: fileName,
           getFile: async () => new File([text], fileName, { type: 'application/xml' }),
@@ -75,6 +79,7 @@ async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
           })
         }
       ];
+      };
     },
     { text: xml, fileName: name }
   );
@@ -124,12 +129,14 @@ test('imports a large diagram through the parse worker', async ({ page }, testIn
   const importStarted = Date.now();
   await page.getByRole('button', { name: 'Открыть', exact: true }).click();
   await page.waitForTimeout(2000);
-  console.log(
-    'DIAG state',
-    await page.locator('.statusbar').innerText(),
-    await page.locator('.canvas-error').allInnerTexts(),
-    await page.locator('.overview-canvas').count()
-  );
+  console.log('DIAG state', JSON.stringify({
+    status: await page.locator('.statusbar').innerText(),
+    errors: await page.locator('.canvas-error').allInnerTexts(),
+    overview: await page.locator('.overview-canvas').count(),
+    canvas: await page.locator('.djs-container').count(),
+    note: await page.locator('.canvas-note').count(),
+    picks: await page.evaluate(() => (window as unknown as { __picks: number }).__picks)
+  }));
   await expect(page.locator('[data-element-id="End"]')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.statusbar')).toContainText('2003 элемента');
   const importMs = Date.now() - importStarted;
