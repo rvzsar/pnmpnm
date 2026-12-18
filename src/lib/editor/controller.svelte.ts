@@ -193,7 +193,9 @@ class EditorController {
         this.#applyLargeDiagramGuard();
       }
 
-      const meaningful = this.#lastElements.some((element) => Boolean(element.parent));
+      const meaningful = this.overviewMode
+        ? (this.overview?.entries.length ?? 0) > 0
+        : this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
     } catch (error) {
       this.status = 'error';

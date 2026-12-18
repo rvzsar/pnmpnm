@@ -60,42 +60,41 @@ function buildLargeDiagram(taskCount: number): string {
 </bpmn:definitions>`;
 }
 
-async function stubOpen(page: Page, xml: string, name: string): Promise<void> {
-  await page.addInitScript(
-    ({ text, fileName }) => {
-      const state = window as unknown as { __picks: number };
-      state.__picks = 0;
-      Object.defineProperty(window, 'showOpenFilePicker', {
-        configurable: true,
-        value: async () => {
-        state.__picks += 1;
-        return [
-        {
-          name: fileName,
-          getFile: async () => new File([text], fileName, { type: 'application/xml' }),
-          createWritable: async () => ({
-            write: async (value: string) => {
-              (window as unknown as { __saved?: string[] }).__saved?.push(value);
-            },
-            close: async () => undefined
-          })
-        }
-        ];
-        }
+async function loadViaAutosave(page: Page, xml: string, name: string): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('.djs-palette')).toBeVisible();
+  await page.evaluate(
+    async ({ text, fileName }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('bpm-editor', 1);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains('documents')) {
+            request.result.createObjectStore('documents');
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
       });
+      const transaction = db.transaction('documents', 'readwrite');
+      transaction.objectStore('documents').put(
+        { xml: text, name: fileName, updatedAt: Date.now() },
+        'current'
+      );
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+      });
+      db.close();
     },
     { text: xml, fileName: name }
   );
+  await page.reload();
 }
 
 test('imports and searches a large diagram within the performance budget', async ({ page }, testInfo) => {
   const xml = buildLargeDiagram(400);
-  await stubOpen(page, xml, 'large.bpmn');
-  await page.goto('/');
-  await expect(page.locator('.djs-palette')).toBeVisible();
-
   const importStarted = Date.now();
-  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  await loadViaAutosave(page, xml, 'large.bpmn');
   await expect(page.locator('[data-element-id="End"]')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('.statusbar')).toContainText('803 элемента');
   const importMs = Date.now() - importStarted;
@@ -121,25 +120,8 @@ test('imports a large diagram through the parse worker', async ({ page }, testIn
     if (request.url().includes('parseWorker')) workerRequests += 1;
   });
   const xml = buildLargeDiagram(1000);
-  await stubOpen(page, xml, 'huge.bpmn');
-  await page.goto('/');
-  await expect(page.locator('.djs-palette')).toBeVisible();
-
-  page.on('pageerror', (error) => console.log('DIAG pageerror', error.message));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') console.log('DIAG console', msg.text());
-  });
   const importStarted = Date.now();
-  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
-  await page.waitForTimeout(2000);
-  console.log('DIAG state', JSON.stringify({
-    status: await page.locator('.statusbar').innerText(),
-    errors: await page.locator('.canvas-error').allInnerTexts(),
-    overview: await page.locator('.overview-canvas').count(),
-    canvas: await page.locator('.djs-container').count(),
-    note: await page.locator('.canvas-note').count(),
-    picks: await page.evaluate(() => (window as unknown as { __picks: number }).__picks)
-  }));
+  await loadViaAutosave(page, xml, 'huge.bpmn');
   await expect(page.locator('[data-element-id="End"]')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.statusbar')).toContainText('2003 элемента');
   const importMs = Date.now() - importStarted;
@@ -161,7 +143,6 @@ test('imports a large diagram through the parse worker', async ({ page }, testIn
 
 test('opens a very large diagram read-only and allows an explicit override', async ({ page }) => {
   const xml = buildLargeDiagram(5001);
-  await stubOpen(page, xml, 'huge-readonly.bpmn');
   await page.addInitScript(() => {
     const saved: string[] = [];
     (window as unknown as { __saved: string[] }).__saved = saved;
@@ -173,10 +154,7 @@ test('opens a very large diagram read-only and allows an explicit override', asy
       })
     }) });
   });
-  await page.goto('/');
-  await expect(page.locator('.djs-palette')).toBeVisible();
-
-  await page.getByRole('button', { name: 'Открыть', exact: true }).click();
+  await loadViaAutosave(page, xml, 'huge-readonly.bpmn');
   await expect(page.locator('.read-only-note')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.statusbar')).toContainText('10005 элементов');
   await expect(page.locator('.djs-palette')).toBeHidden();
