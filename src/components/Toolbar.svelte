@@ -84,8 +84,8 @@
   </div>
 
   <div class="group">
-    <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo || editor.simulationActive}>Отменить</button>
-    <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo || editor.simulationActive}>Повторить</button>
+    <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo || editor.simulationActive || editor.readOnly}>Отменить</button>
+    <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo || editor.simulationActive || editor.readOnly}>Повторить</button>
     <button
       class="simulation"
       class:active={editor.simulationActive}

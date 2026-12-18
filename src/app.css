@@ -122,6 +122,17 @@ button:disabled { cursor: default; opacity: 0.45; }
   color: var(--accent);
 }
 
+/* Large diagrams open read-only until the user explicitly opts in. */
+.canvas-host.read-only .djs-palette,
+.canvas-host.read-only .djs-context-pad {
+  display: none;
+}
+
+/* Large diagrams: hide unreadable labels while zoomed out, keep the selection readable. */
+.canvas-host.labels-hidden .djs-element:not(.selected) .djs-label {
+  display: none;
+}
+
 /* Dark theme: Dracula diagram canvas and bpmn-js chrome. */
 [data-theme='dark'] .djs-container {
   background-color: var(--canvas-bg) !important;

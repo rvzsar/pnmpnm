@@ -18,7 +18,12 @@
 </script>
 
 <div class="canvas-wrap">
-  <div class="canvas-host" bind:this={container}></div>
+  <div
+    class="canvas-host"
+    class:labels-hidden={editor.labelsHidden}
+    class:read-only={editor.readOnly}
+    bind:this={container}
+  ></div>
 
   {#if editor.status === 'loading'}
     <div class="canvas-note">Загрузка редактора…</div>
@@ -26,6 +31,13 @@
 
   {#if editor.status === 'error' && editor.error}
     <div class="canvas-error" role="alert">{editor.error}</div>
+  {/if}
+
+  {#if editor.readOnly}
+    <div class="read-only-note" role="status">
+      <span>Большая схема: включён режим просмотра.</span>
+      <button onclick={() => editor.allowEditing()}>Разрешить редактирование</button>
+    </div>
   {/if}
 
   {#if editor.rootIsNested}
@@ -52,6 +64,40 @@
   .canvas-host {
     position: absolute;
     inset: 0;
+  }
+
+  .read-only-note {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(560px, calc(100% - 24px));
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 8px 20px var(--shadow);
+    color: var(--text);
+    font-size: 12.5px;
+    transform: translateX(-50%);
+  }
+
+  .read-only-note button {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .read-only-note button:hover {
+    border-color: var(--accent);
   }
 
   .canvas-note {

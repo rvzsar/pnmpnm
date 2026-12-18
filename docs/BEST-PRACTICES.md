@@ -60,6 +60,14 @@ These are project rules, not general advice. Each rule has a reason.
 - Precache the shell and the modeler chunk for offline use; raise `maximumFileSizeToCacheInBytes` if the modeler chunk grows.
 - Test offline mode in Playwright before shipping.
 
+## Large diagrams
+
+- Never post moddle elements to a worker directly. References are non-enumerable and methods live on prototypes, so use `serializeModdleGraph` / `hydrateModdleGraph`.
+- Gate worker parsing by input size; worker startup and graph hydration cost more than parsing a small file.
+- Update indexes from `elements.changed` instead of rescanning the registry after every command.
+- Hide labels with CSS in overview mode rather than removing them from the DOM; keep the selected element's label visible.
+- Measure with `npm run bench` before and after a performance change; keep the CI thresholds generous enough for shared runners.
+
 ## Testing
 
 - Unit: pure helpers (labels, property readers, file names, XML constants) with Vitest.

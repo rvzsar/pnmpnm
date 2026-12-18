@@ -99,19 +99,22 @@ Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite n
 - A single `elementRegistry.getAll()` snapshot feeds counting, the quality checklist and class decoration on every command.
 - Element-kind classes are cached per SVG node in a `WeakMap`; unchanged elements get no `classList` writes.
 - The quality checklist is only recomputed when nothing is selected (that is the only time it is rendered).
-- The search index is built lazily when the panel opens and refreshed only while it is open; normalized lowercase fields are cached per entry.
+- The search index is built lazily on first open. After that, `elements.changed` updates only the touched entries (even while the panel is closed); normalized lowercase fields are cached per entry.
+- XML above 250 KB is parsed in a module worker. The worker returns a reference-safe graph which is rehydrated with the modeler's own moddle instance; smaller files stay on the main thread to avoid worker startup.
 - Pan/zoom state updates are coalesced into one `requestAnimationFrame`; the minimap rebuilds inside its draw frame, not during the Svelte flush.
-- Autosave skips unchanged diagram versions and serializes without pretty-printing; file saves keep formatting.
+- Labels are hidden below 0.45 zoom on diagrams with more than 200 elements (the selected element keeps its label).
+- Diagrams above 5,000 elements open read-only: `commandStack.execute/undo/redo` and `canExecute` are guarded, the palette/context pad are hidden, and the user can opt in with «Разрешить редактирование».
+- Autosave skips unchanged diagram versions, serializes without pretty-printing and runs inside `requestIdleCallback`; file saves keep formatting.
 
-`npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line). Reference run: ~300 ms end-to-end import and ~50 ms search for 803 elements. The same test runs in CI with generous regression thresholds.
+`npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line); a second case imports 2 003 elements through the worker. Reference run: ~250 ms end-to-end for 803 elements, ~550 ms for 2 003, search ~25 ms. The same tests run in CI with generous regression thresholds.
 
 ## Known bottlenecks and roadmap
 
-1. **Import** is dominated by moddle parsing and SVG creation (bpmn-js PR #2460 shows ~1× improvement there). Next step: parse/validate XML in a Web Worker, then hand the parsed tree to the main thread; optionally progressive rendering.
-2. **Text measurement / labels** on huge diagrams. Mitigation: hide labels below a zoom threshold via CSS, cache repeated label metrics.
+1. **Import** now parses XML above 250 KB in a worker, but SVG creation still happens on the main thread. Next step: progressive rendering after `import.render.start`, or a read-only canvas viewer for very large files.
+2. **Text measurement / labels** on huge diagrams. Labels already hide below the overview threshold; caching repeated label metrics is still open.
 3. **Copy/paste and space tool** were quadratic; recent diagram-js releases fixed much of it. Keep bpmn-js current and benchmark.
 4. **Properties panel** re-renders only on selection changes; commits happen on `change`/`blur`, not per keystroke.
-5. **Huge read-only diagrams**: optional canvas viewer for >5k elements, SVG overlay only for the selected fragment.
+5. **Huge diagrams**: >5k elements already open read-only; the next step is a canvas viewer with an SVG overlay only for the selected fragment.
 
 ## Extension roadmap
 

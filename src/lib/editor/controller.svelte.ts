@@ -5,6 +5,13 @@ import { searchEntries, type SearchEntry } from '../bpmn/search';
 import { findTemplate } from '../bpmn/templates';
 import type { Modeler } from '../bpmn/modeler';
 import { getService } from '../bpmn/service';
+import {
+  BpmnParseError,
+  parseBpmnInWorker,
+  shouldParseInWorker,
+  type ParsedDefinitions
+} from '../bpmn/importDefinitions';
+import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
 import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
 import { contentBounds } from '../minimap/geometry';
@@ -82,6 +89,7 @@ class EditorController {
   #selected: BpmnElement | null = null;
   #fileHandle: FileSystemFileHandle | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
+  #idleAutosave: number | null = null;
   #autosaveQueue: Promise<void> = Promise.resolve();
   #paletteButton: HTMLButtonElement | null = null;
   #popupObserver: MutationObserver | null = null;
@@ -89,6 +97,9 @@ class EditorController {
   #storageAvailable = true;
   #rootElement: DiagramElement | null = null;
   #searchEntries: SearchEntry[] = [];
+  #searchEntryMap: Map<string, SearchEntry> | null = null;
+  #searchEntriesDirty = false;
+  #searchResultFrame = 0;
   #searchIndexVersion = -1;
   #decorated = new WeakMap<Element, string>();
   #lastElements: DiagramElement[] = [];
@@ -128,6 +139,13 @@ class EditorController {
   rootIsNested = $state(false);
   rootName = $state('');
   storageAvailable = $state(true);
+  readOnly = $state(false);
+  #readOnlyOptOut = false;
+
+  /** Overview mode: hide labels before they become unreadable and paint-heavy. */
+  get labelsHidden(): boolean {
+    return this.elementCount > 200 && this.zoom < 0.45;
+  }
 
   async init(container: HTMLElement): Promise<void> {
     if (this.#modeler) return;
@@ -150,10 +168,11 @@ class EditorController {
 
       this.fileName = stored?.name ?? 'process.bpmn';
       this.lastSavedAt = stored?.updatedAt ?? null;
-      await modeler.importXML(stored?.xml ?? EMPTY_DIAGRAM_XML);
+      await this.#loadXML(stored?.xml ?? EMPTY_DIAGRAM_XML);
       this.#fit();
       this.status = 'ready';
       this.#refresh();
+      this.#applyLargeDiagramGuard();
 
       const meaningful = this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
@@ -165,7 +184,9 @@ class EditorController {
 
   destroy(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    if (this.#idleAutosave !== null) cancelIdleCallback(this.#idleAutosave);
     if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
+    if (this.#searchResultFrame) cancelAnimationFrame(this.#searchResultFrame);
     if (this.#viewportFrame) cancelAnimationFrame(this.#viewportFrame);
     this.#searchIndexTimer = null;
     this.#paletteButton?.remove();
@@ -282,13 +303,18 @@ class EditorController {
   }
 
   undo(): void {
-    if (!this.#modeler || this.simulationActive) return;
+    if (!this.#modeler || this.simulationActive || this.readOnly) return;
     getService(this.#modeler, 'commandStack').undo();
   }
 
   redo(): void {
-    if (!this.#modeler || this.simulationActive) return;
+    if (!this.#modeler || this.simulationActive || this.readOnly) return;
     getService(this.#modeler, 'commandStack').redo();
+  }
+
+  allowEditing(): void {
+    this.#readOnlyOptOut = true;
+    this.readOnly = false;
   }
 
   toggleSimulation(): void {
@@ -304,7 +330,8 @@ class EditorController {
       height?: number;
     }) | null;
 
-    if (!source || this.simulationActive || !this.#modeler || source.type === 'bpmn:EndEvent') return;
+    if (!source || this.simulationActive || this.readOnly || !this.#modeler) return;
+    if (source.type === 'bpmn:EndEvent') return;
 
     try {
       const elementFactory = getService<any>(this.#modeler, 'elementFactory');
@@ -331,7 +358,7 @@ class EditorController {
 
   setGatewayType(kind: string): void {
     const element = this.#selected;
-    if (!element || this.simulationActive || !this.#modeler) return;
+    if (!element || this.simulationActive || this.readOnly || !this.#modeler) return;
 
     const type =
       kind === 'parallel'
@@ -354,7 +381,7 @@ class EditorController {
 
   labelBranches(): void {
     const element = this.#selected;
-    if (!element || this.simulationActive) return;
+    if (!element || this.simulationActive || this.readOnly) return;
     const outgoing = (element as FlowElement).outgoing ?? [];
     if (outgoing.length !== 2) return;
     const modeling = this.#modeling();
@@ -382,7 +409,9 @@ class EditorController {
   }
 
   openSearch(): void {
-    if (this.#searchIndexVersion !== this.diagramVersion) this.#flushSearchIndex();
+    if (!this.#searchEntryMap || this.#searchIndexVersion !== this.diagramVersion) {
+      this.#flushSearchIndex();
+    }
     this.searchOpen = true;
     this.searchFocusToken += 1;
   }
@@ -396,6 +425,7 @@ class EditorController {
 
   setSearchQuery(query: string): void {
     this.searchQuery = query;
+    this.#syncSearchEntries();
     this.searchResults = searchEntries(this.#searchEntries, query);
     this.searchIndex = 0;
   }
@@ -494,6 +524,21 @@ class EditorController {
 
   #wire(modeler: Modeler): void {
     const eventBus = getService(modeler, 'eventBus');
+    // Rules veto UI actions, but programmatic modeling and undo/redo bypass
+    // them. Guard the command stack itself so read-only cannot be edited.
+    const commandStack = getService<any>(modeler, 'commandStack');
+    const execute = commandStack.execute.bind(commandStack);
+    const undo = commandStack.undo.bind(commandStack);
+    const redo = commandStack.redo.bind(commandStack);
+    commandStack.execute = (command: string, context: unknown) => {
+      if (!this.readOnly) execute(command, context);
+    };
+    commandStack.undo = () => {
+      if (!this.readOnly) undo();
+    };
+    commandStack.redo = () => {
+      if (!this.readOnly) redo();
+    };
 
     eventBus.on('selection.changed', (event: { newSelection: BpmnElement[] }) => {
       const element = event.newSelection[0] ?? null;
@@ -502,10 +547,34 @@ class EditorController {
       if (!element) this.quality = checkQuality(this.#lastElements);
     });
 
+    eventBus.on(
+      'commandStack.canExecute',
+      2000,
+      (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+        if (!this.readOnly) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    );
+
     eventBus.on('commandStack.changed', () => {
       this.#refresh();
       this.dirty = true;
       this.#scheduleAutosave();
+    });
+
+    eventBus.on('elements.changed', (event: { elements: DiagramElement[] }) => {
+      if (!this.#searchEntryMap) return;
+      const registry = getService<any>(this.#modeler!, 'elementRegistry');
+      for (const element of event.elements) {
+        // Removed elements are still listed in the command's dirty set.
+        const live = registry.get(element.id) as DiagramElement | undefined;
+        const entry = live ? this.#entryFor(live) : null;
+        if (entry) this.#searchEntryMap.set(element.id, entry);
+        else this.#searchEntryMap.delete(element.id);
+      }
+      this.#searchEntriesDirty = true;
+      if (this.searchOpen) this.#scheduleSearchResults();
     });
 
     eventBus.on('canvas.viewbox.changed', () => {
@@ -542,19 +611,61 @@ class EditorController {
     this.#stopSimulation();
     this.status = 'loading';
     this.error = null;
+    this.#searchEntryMap = null;
+    this.#searchEntries = [];
+    this.#searchEntriesDirty = false;
+    this.#searchIndexVersion = -1;
+    const previousOptOut = this.#readOnlyOptOut;
+    this.readOnly = false;
+    this.#readOnlyOptOut = false;
     try {
-      await this.#modeler.importXML(xml);
+      await this.#loadXML(xml);
       this.#selected = null;
       this.selection = null;
       this.#fit();
       this.#refresh();
+      this.#applyLargeDiagramGuard();
       this.status = 'ready';
       this.dirty = true;
       this.#scheduleAutosave();
     } catch (error) {
       this.status = 'error';
       this.error = message(error);
+      // A failed import keeps the previous diagram; restore its read-only guard.
+      this.#readOnlyOptOut = previousOptOut;
+      this.#applyLargeDiagramGuard();
     }
+  }
+
+  async #loadXML(xml: string): Promise<void> {
+    const modeler = this.#modeler!;
+    if (shouldParseInWorker(xml)) {
+      let parsed: ParsedDefinitions | null = null;
+      try {
+        parsed = await parseBpmnInWorker(xml);
+      } catch (error) {
+        // A malformed document must surface as an import error; only worker
+        // startup/transport failures fall back to the main thread.
+        if (error instanceof BpmnParseError) throw error;
+      }
+      if (parsed) {
+        try {
+          const moddle = getService<{
+            create: (type: string, attrs?: Record<string, unknown>) => unknown;
+          }>(modeler, 'moddle');
+          await modeler.importDefinitions(
+            hydrateModdleGraph(parsed.definitions, moddle) as Parameters<
+              Modeler['importDefinitions']
+            >[0]
+          );
+          return;
+        } catch (error) {
+          // A hydrated graph is an optimization; never lose the file because of it.
+          console.warn('Worker import failed, retrying on the main thread.', error);
+        }
+      }
+    }
+    await modeler.importXML(xml);
   }
 
   async #exportXML(formatted = true): Promise<string> {
@@ -564,10 +675,29 @@ class EditorController {
 
   #scheduleAutosave(): void {
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
+    if (this.#idleAutosave !== null) {
+      cancelIdleCallback(this.#idleAutosave);
+      this.#idleAutosave = null;
+    }
     this.#saveTimer = setTimeout(() => {
+      this.#saveTimer = null;
+      this.#scheduleIdleAutosave();
+    }, 900);
+  }
+
+  #scheduleIdleAutosave(): void {
+    const run = () => {
+      this.#idleAutosave = null;
       // Serialize writes so an older snapshot can never overwrite a newer one.
       this.#autosaveQueue = this.#autosaveQueue.then(() => this.#autosave());
-    }, 900);
+    };
+
+    if (typeof requestIdleCallback === 'function') {
+      // Give typing and dragging priority; the timeout keeps background tabs saving.
+      this.#idleAutosave = requestIdleCallback(run, { timeout: 2000 });
+    } else {
+      run();
+    }
   }
 
   async #autosave(): Promise<void> {
@@ -590,6 +720,10 @@ class EditorController {
     }
   }
 
+  #applyLargeDiagramGuard(): void {
+    if (!this.#readOnlyOptOut && this.elementCount > LARGE_DIAGRAM_LIMIT) this.readOnly = true;
+  }
+
   #refresh(): void {
     if (!this.#modeler) return;
     const commandStack = getService(this.#modeler, 'commandStack');
@@ -606,9 +740,12 @@ class EditorController {
     if (!this.#selected) this.quality = checkQuality(all);
     this.#decorateElementClasses(all);
     this.diagramVersion += 1;
+    // Element events keep the map current even while the panel is closed.
+    if (this.#searchEntryMap) this.#searchIndexVersion = this.diagramVersion;
 
-    // The search index is only needed while the panel is open.
-    if (this.searchOpen) this.#scheduleSearchIndex();
+    // A full search rebuild is only needed after an import; edits update the
+    // index incrementally through `elements.changed`.
+    if (this.searchOpen && !this.#searchEntryMap) this.#scheduleSearchIndex();
   }
 
   #decorateElementClasses(all: DiagramElement[]): void {
@@ -681,25 +818,47 @@ class EditorController {
     if (!this.#modeler) return;
 
     const registry = getService<any>(this.#modeler, 'elementRegistry');
-    const entries: SearchEntry[] = [];
+    const entries = new Map<string, SearchEntry>();
 
     for (const element of registry.getAll() as DiagramElement[]) {
-      if (!element.parent || element.labelTarget) continue;
-      const businessObject = element.businessObject;
-      if (!businessObject) continue;
-
-      entries.push({
-        id: element.id,
-        name: businessObject.name ?? '',
-        type: element.type,
-        typeLabel: elementLabel(element.type),
-        documentation: readDocumentation(businessObject)
-      });
+      const entry = this.#entryFor(element);
+      if (entry) entries.set(entry.id, entry);
     }
 
-    this.#searchEntries = entries;
+    this.#searchEntryMap = entries;
+    this.#searchEntries = [...entries.values()];
+    this.#searchEntriesDirty = false;
     this.#searchIndexVersion = this.diagramVersion;
     if (this.searchOpen) this.setSearchQuery(this.searchQuery);
+  }
+
+  #entryFor(element: DiagramElement): SearchEntry | null {
+    if (!element.parent || element.labelTarget) return null;
+    const businessObject = element.businessObject;
+    if (!businessObject) return null;
+
+    return {
+      id: element.id,
+      name: businessObject.name ?? '',
+      type: element.type,
+      typeLabel: elementLabel(element.type),
+      documentation: readDocumentation(businessObject)
+    };
+  }
+
+  #syncSearchEntries(): void {
+    if (!this.#searchEntriesDirty || !this.#searchEntryMap) return;
+    this.#searchEntries = [...this.#searchEntryMap.values()];
+    this.#searchEntriesDirty = false;
+    this.#searchIndexVersion = this.diagramVersion;
+  }
+
+  #scheduleSearchResults(): void {
+    if (!this.searchOpen || this.#searchResultFrame) return;
+    this.#searchResultFrame = requestAnimationFrame(() => {
+      this.#searchResultFrame = 0;
+      if (this.searchOpen) this.setSearchQuery(this.searchQuery);
+    });
   }
 
   #rebuildMinimap(): void {
@@ -784,7 +943,7 @@ class EditorController {
 
   #update(mutator: (element: BpmnElement) => void): void {
     const element = this.#selected;
-    if (!element || this.simulationActive) return;
+    if (!element || this.simulationActive || this.readOnly) return;
     mutator(element);
     this.selection = this.#snapshot(element);
   }
@@ -925,6 +1084,8 @@ function writeTourSeen(): void {
     // ignore
   }
 }
+
+const LARGE_DIAGRAM_LIMIT = 5000;
 
 const ELEMENT_KIND_CLASSES = [
   'bpmn-kind-task',

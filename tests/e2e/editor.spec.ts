@@ -266,3 +266,28 @@ test('starts the editor when IndexedDB is unavailable', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'С чего начать?' })).toBeVisible();
   await expect(page.locator('.statusbar')).toContainText('Автосохранение недоступно');
 });
+
+test('updates search results incrementally when an element is renamed', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.keyboard.press('Control+f');
+
+  const search = page.locator('.search-panel input');
+  await search.fill('Согласовать');
+  await expect(page.locator('.search-panel .results button').first()).toContainText('Согласовать');
+  await search.press('Enter');
+
+  const name = page.locator('.panel input[type="text"]').first();
+  await name.fill('Проверить заявку');
+  await name.press('Tab');
+
+  await search.fill('Проверить');
+  await expect(page.locator('.search-panel .results button').first()).toContainText('Проверить');
+
+  await page.keyboard.press('Escape');
+  await page.locator('[data-element-id="Task_1"]').click();
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('Control+f');
+  await search.fill('Task_1');
+  await expect(page.locator('.search-panel .empty')).toContainText('Ничего не найдено');
+});
