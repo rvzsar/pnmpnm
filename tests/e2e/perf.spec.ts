@@ -155,6 +155,14 @@ test('opens a very large diagram read-only and allows an explicit override', asy
   await expect(page.locator('.read-only-note')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.statusbar')).toContainText('10005 элементов');
   await expect(page.locator('.djs-palette')).toBeHidden();
+  await expect(page.locator('.overview-canvas')).toBeVisible();
+  await expect(page.locator('.canvas-host')).toBeHidden();
+
+  const zoomLabel = page.locator('.statusbar span', { hasText: /%/ }).first();
+  const before = await zoomLabel.innerText();
+  const zoomIn = page.getByRole('button', { name: 'Увеличить масштаб' });
+  for (let step = 0; step < 5; step += 1) await zoomIn.click();
+  await expect(zoomLabel).not.toHaveText(before);
 
   // A property edit must not reach the model while read-only.
   await page.keyboard.press('Control+f');

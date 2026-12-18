@@ -65,8 +65,8 @@
         aria-haspopup="menu"
         aria-expanded={exportOpen}
         onclick={() => (exportOpen = !exportOpen)}
-        title="Экспорт"
-        disabled={!ready}
+        title={editor.overviewMode ? 'Экспорт после включения редактирования' : 'Экспорт'}
+        disabled={!ready || editor.overviewMode}
       >
         Экспорт
       </button>
@@ -91,7 +91,7 @@
       class:active={editor.simulationActive}
       onclick={() => editor.toggleSimulation()}
       title={editor.simulationActive ? 'Остановить симуляцию' : 'Запустить симуляцию'}
-      disabled={!ready}
+      disabled={!ready || editor.overviewMode}
     >
       {editor.simulationActive ? 'Остановить' : 'Симуляция'}
     </button>

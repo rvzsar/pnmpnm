@@ -63,6 +63,7 @@ These are project rules, not general advice. Each rule has a reason.
 ## Large diagrams
 
 - Never post moddle elements to a worker directly. References are non-enumerable and methods live on prototypes, so use `serializeModdleGraph` / `hydrateModdleGraph`.
+- Traverse large moddle graphs iteratively; a linear chain of sequence flows overflows a recursive walk.
 - Gate worker parsing by input size; worker startup and graph hydration cost more than parsing a small file.
 - Update indexes from `elements.changed` instead of rescanning the registry after every command.
 - Hide labels with CSS in overview mode rather than removing them from the DOM; keep the selected element's label visible.

@@ -33,16 +33,24 @@ scope.onmessage = async (event) => {
     return;
   }
 
+  let graph: SerializedDefinitions;
   try {
-    scope.postMessage({
-      ok: true,
-      definitions: serializeModdleGraph(rootElement),
-      warnings
-    });
+    graph = serializeModdleGraph(rootElement);
   } catch (error) {
     scope.postMessage({
       ok: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: 'SERIALIZE: ' + (error instanceof Error ? error.message : String(error)),
+      parse: false
+    });
+    return;
+  }
+
+  try {
+    scope.postMessage({ ok: true, definitions: graph, warnings });
+  } catch (error) {
+    scope.postMessage({
+      ok: false,
+      error: 'POST: ' + (error instanceof Error ? error.message : String(error)),
       parse: false
     });
   }

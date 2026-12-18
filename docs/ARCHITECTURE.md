@@ -103,7 +103,7 @@ Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite n
 - XML above 250 KB is parsed in a module worker. The worker returns a reference-safe graph which is rehydrated with the modeler's own moddle instance; smaller files stay on the main thread to avoid worker startup.
 - Pan/zoom state updates are coalesced into one `requestAnimationFrame`; the minimap rebuilds inside its draw frame, not during the Svelte flush.
 - Labels are hidden below 0.45 zoom on diagrams with more than 200 elements (the selected element keeps its label).
-- Diagrams above 5,000 elements open read-only: `commandStack.execute/undo/redo` and `canExecute` are guarded, the palette/context pad are hidden, and the user can opt in with «Разрешить редактирование».
+- Diagrams above 5,000 elements skip SVG creation entirely: `buildOverview` derives geometry/search data from the worker graph, and `OverviewCanvas.svelte` draws it on one canvas with pan/zoom/hit-testing. `commandStack.execute/undo/redo` and `canExecute` stay guarded; «Разрешить редактирование» imports the same XML into the SVG modeler on demand.
 - Autosave skips unchanged diagram versions, serializes without pretty-printing and runs inside `requestIdleCallback`; file saves keep formatting.
 
 `npm run bench` imports a generated 803-element diagram and measures import and search latency (`[perf]` line); a second case imports 2 003 elements through the worker. Reference run: ~250 ms end-to-end for 803 elements, ~550 ms for 2 003, search ~25 ms. The same tests run in CI with generous regression thresholds.
@@ -114,7 +114,7 @@ Autosave is debounced (900 ms), serialized so older snapshots cannot overwrite n
 2. **Text measurement / labels** on huge diagrams. Labels already hide below the overview threshold; caching repeated label metrics is still open.
 3. **Copy/paste and space tool** were quadratic; recent diagram-js releases fixed much of it. Keep bpmn-js current and benchmark.
 4. **Properties panel** re-renders only on selection changes; commits happen on `change`/`blur`, not per keystroke.
-5. **Huge diagrams**: >5k elements already open read-only; the next step is a canvas viewer with an SVG overlay only for the selected fragment.
+5. **Huge diagrams**: >5k elements use the canvas overview; the next step is an SVG overlay only for the selected fragment and progressive rendering during SVG import.
 
 ## Extension roadmap
 

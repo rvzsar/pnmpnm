@@ -8,10 +8,12 @@ import { getService } from '../bpmn/service';
 import {
   BpmnParseError,
   parseBpmnInWorker,
-  shouldParseInWorker,
-  type ParsedDefinitions
+  shouldParseInWorker
 } from '../bpmn/importDefinitions';
 import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
+import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
+import { buildOverview } from '../overview/build';
+import type { OverviewData } from '../overview/types';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
 import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
 import { contentBounds } from '../minimap/geometry';
@@ -105,6 +107,15 @@ class EditorController {
   #lastElements: DiagramElement[] = [];
   #viewportFrame = 0;
   #lastAutosavedVersion = -1;
+  #overviewGraph: SerializedDefinitions | null = null;
+  #overviewXml = '';
+  #overviewNodes = new Map<string, SerializedNode>();
+  #overviewControls: {
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fit: () => void;
+    focus: (id: string) => void;
+  } | null = null;
   #minimapCache: {
     version: number;
     bounds: Viewbox | null;
@@ -140,6 +151,10 @@ class EditorController {
   rootName = $state('');
   storageAvailable = $state(true);
   readOnly = $state(false);
+  overviewMode = $state(false);
+  overview = $state.raw<OverviewData | null>(null);
+  overviewFocusId = $state('');
+  overviewFocusToken = $state(0);
   #readOnlyOptOut = false;
 
   /** Overview mode: hide labels before they become unreadable and paint-heavy. */
@@ -168,11 +183,13 @@ class EditorController {
 
       this.fileName = stored?.name ?? 'process.bpmn';
       this.lastSavedAt = stored?.updatedAt ?? null;
-      await this.#loadXML(stored?.xml ?? EMPTY_DIAGRAM_XML);
-      this.#fit();
+      await this.#openXml(stored?.xml ?? EMPTY_DIAGRAM_XML);
       this.status = 'ready';
-      this.#refresh();
-      this.#applyLargeDiagramGuard();
+      if (!this.overviewMode) {
+        this.#fit();
+        this.#refresh();
+        this.#applyLargeDiagramGuard();
+      }
 
       const meaningful = this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
@@ -267,7 +284,7 @@ class EditorController {
   async save(): Promise<void> {
     if (!this.#modeler) return;
     try {
-      const xml = await this.#exportXML();
+      const xml = this.overviewMode ? this.#overviewXml : await this.#exportXML();
       const result = await saveBpmnFile(xml, this.fileName, this.#fileHandle);
       if (!result) return;
       if (result.handle) this.#fileHandle = result.handle;
@@ -280,6 +297,10 @@ class EditorController {
   }
 
   async exportSvg(): Promise<void> {
+    if (this.overviewMode) {
+      this.error = 'Экспорт доступен после включения редактирования.';
+      return;
+    }
     if (!this.#modeler) return;
     try {
       const { svg } = await this.#modeler.saveSVG();
@@ -291,6 +312,10 @@ class EditorController {
   }
 
   async exportPng(): Promise<void> {
+    if (this.overviewMode) {
+      this.error = 'Экспорт доступен после включения редактирования.';
+      return;
+    }
     if (!this.#modeler) return;
     try {
       const { svg } = await this.#modeler.saveSVG();
@@ -313,12 +338,38 @@ class EditorController {
   }
 
   allowEditing(): void {
+    if (this.overviewMode) {
+      void this.#leaveOverview();
+      return;
+    }
     this.#readOnlyOptOut = true;
     this.readOnly = false;
   }
 
+  async #leaveOverview(): Promise<void> {
+    if (!this.#modeler || !this.#overviewXml) return;
+    this.status = 'loading';
+    this.error = null;
+    try {
+      await this.#openXml(this.#overviewXml, true);
+      this.overviewMode = false;
+      this.overview = null;
+      this.#overviewControls = null;
+      this.#selected = null;
+      this.selection = null;
+      this.#readOnlyOptOut = true;
+      this.readOnly = false;
+      this.#fit();
+      this.#refresh();
+      this.status = 'ready';
+    } catch (error) {
+      this.status = 'error';
+      this.error = message(error);
+    }
+  }
+
   toggleSimulation(): void {
-    if (!this.#modeler) return;
+    if (this.overviewMode || !this.#modeler) return;
     getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
   }
 
@@ -390,10 +441,18 @@ class EditorController {
   }
 
   zoomIn(): void {
+    if (this.overviewMode) {
+      this.#overviewControls?.zoomIn();
+      return;
+    }
     this.#zoomBy(1.2);
   }
 
   zoomOut(): void {
+    if (this.overviewMode) {
+      this.#overviewControls?.zoomOut();
+      return;
+    }
     this.#zoomBy(1 / 1.2);
   }
 
@@ -401,8 +460,37 @@ class EditorController {
     this.#fit();
   }
 
+  setOverviewControls(controls: {
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fit: () => void;
+    focus: (id: string) => void;
+  } | null): void {
+    this.#overviewControls = controls;
+  }
+
+  setOverviewZoom(scale: number): void {
+    this.zoom = scale;
+  }
+
+  selectOverviewElement(id: string): void {
+    if (!this.overviewMode) return;
+    const node = this.#overviewNodes.get(id);
+    if (!node) return;
+    const snapshot = this.#snapshot({
+      id,
+      type: node.type,
+      businessObject: { ...node.props, $attrs: node.attrs ?? {} } as unknown as BpmnBusinessObject
+    } as BpmnElement);
+    snapshot.documentation = this.overview?.entries.find((entry) => entry.id === id)?.documentation ?? '';
+    this.selection = snapshot;
+    this.quality = [];
+    this.overviewFocusId = id;
+    this.overviewFocusToken += 1;
+  }
+
   goToParentRoot(): void {
-    if (!this.#modeler) return;
+    if (this.overviewMode || !this.#modeler) return;
     const parent = this.#rootElement?.parent as DiagramElement | undefined;
     if (!parent) return;
     getService<any>(this.#modeler, 'canvas').setRootElement(parent);
@@ -437,18 +525,24 @@ class EditorController {
   }
 
   selectSearchResult(index = this.searchIndex): void {
-    if (!this.#modeler) return;
+    if (!this.#modeler && !this.overviewMode) return;
     const entry = this.searchResults[index];
     if (!entry) return;
 
-    const element = getService<any>(this.#modeler, 'elementRegistry').get(entry.id) as
+    if (this.overviewMode) {
+      this.searchIndex = index;
+      this.selectOverviewElement(entry.id);
+      return;
+    }
+
+    const element = getService<any>(this.#modeler!, 'elementRegistry').get(entry.id) as
       | BpmnElement
       | undefined;
     if (!element) return;
 
     this.searchIndex = index;
-    getService<any>(this.#modeler, 'selection').select(element);
-    getService<any>(this.#modeler, 'canvas').scrollToElement(element, 80);
+    getService<any>(this.#modeler!, 'selection').select(element);
+    getService<any>(this.#modeler!, 'canvas').scrollToElement(element, 80);
   }
 
   getMinimapSnapshot(): MinimapSnapshot {
@@ -619,12 +713,14 @@ class EditorController {
     this.readOnly = false;
     this.#readOnlyOptOut = false;
     try {
-      await this.#loadXML(xml);
+      await this.#openXml(xml);
       this.#selected = null;
       this.selection = null;
-      this.#fit();
-      this.#refresh();
-      this.#applyLargeDiagramGuard();
+      if (!this.overviewMode) {
+        this.#fit();
+        this.#refresh();
+        this.#applyLargeDiagramGuard();
+      }
       this.status = 'ready';
       this.dirty = true;
       this.#scheduleAutosave();
@@ -637,35 +733,73 @@ class EditorController {
     }
   }
 
-  async #loadXML(xml: string): Promise<void> {
+  async #parseXML(xml: string): Promise<SerializedDefinitions | null> {
+    if (!shouldParseInWorker(xml)) return null;
+    try {
+      return (await parseBpmnInWorker(xml)).definitions;
+    } catch (error) {
+      // Malformed documents surface as errors; worker/transport failures fall back.
+      if (error instanceof BpmnParseError) throw error;
+      return null;
+    }
+  }
+
+  async #importGraph(graph: SerializedDefinitions): Promise<void> {
     const modeler = this.#modeler!;
-    if (shouldParseInWorker(xml)) {
-      let parsed: ParsedDefinitions | null = null;
-      try {
-        parsed = await parseBpmnInWorker(xml);
-      } catch (error) {
-        // A malformed document must surface as an import error; only worker
-        // startup/transport failures fall back to the main thread.
-        if (error instanceof BpmnParseError) throw error;
-      }
-      if (parsed) {
-        try {
-          const moddle = getService<{
-            create: (type: string, attrs?: Record<string, unknown>) => unknown;
-          }>(modeler, 'moddle');
-          await modeler.importDefinitions(
-            hydrateModdleGraph(parsed.definitions, moddle) as Parameters<
-              Modeler['importDefinitions']
-            >[0]
-          );
+    const moddle = getService<{
+      create: (type: string, attrs?: Record<string, unknown>) => unknown;
+    }>(modeler, 'moddle');
+    await modeler.importDefinitions(
+      hydrateModdleGraph(graph, moddle) as Parameters<Modeler['importDefinitions']>[0]
+    );
+  }
+
+  async #openXml(xml: string, forceSvg = false): Promise<void> {
+    const parsed = await this.#parseXML(xml);
+    if (parsed) {
+      if (!forceSvg) {
+        const overview = buildOverview(parsed);
+        if (overview.size > LARGE_DIAGRAM_LIMIT) {
+          this.#enterOverview(xml, parsed, overview);
           return;
-        } catch (error) {
-          // A hydrated graph is an optimization; never lose the file because of it.
-          console.warn('Worker import failed, retrying on the main thread.', error);
         }
       }
+      try {
+        await this.#importGraph(parsed);
+        return;
+      } catch (error) {
+        // A hydrated graph is an optimization; never lose the file because of it.
+        console.warn('Worker import failed, retrying on the main thread.', error);
+      }
     }
-    await modeler.importXML(xml);
+    await this.#modeler!.importXML(xml);
+  }
+
+  #enterOverview(xml: string, graph: SerializedDefinitions, overview: OverviewData): void {
+    this.#overviewGraph = graph;
+    this.#overviewXml = xml;
+    this.#overviewNodes = new Map(
+      graph.nodes
+        .filter((node) => typeof node.props.id === 'string')
+        .map((node) => [String(node.props.id), node])
+    );
+    this.overview = overview;
+    this.overviewMode = true;
+    this.readOnly = true;
+    this.#readOnlyOptOut = false;
+    this.elementCount = overview.entries.length;
+    this.quality = checkQuality(overview.quality as never[]);
+    this.diagramVersion += 1;
+    const entries = new Map(
+      overview.entries.map((entry) => [
+        entry.id,
+        { ...entry, typeLabel: elementLabel(entry.type) }
+      ])
+    );
+    this.#searchEntryMap = entries;
+    this.#searchEntries = [...entries.values()];
+    this.#searchEntriesDirty = false;
+    this.#searchIndexVersion = this.diagramVersion;
   }
 
   async #exportXML(formatted = true): Promise<string> {
@@ -708,7 +842,7 @@ class EditorController {
     this.autosave = 'saving';
     try {
       // Autosave is machine-readable only; skip the formatter for large diagrams.
-      const xml = await this.#exportXML(false);
+      const xml = this.overviewMode ? this.#overviewXml : await this.#exportXML(false);
       const updatedAt = Date.now();
       await saveDocument({ xml, name: this.fileName, updatedAt });
       this.#lastAutosavedVersion = version;
@@ -725,7 +859,7 @@ class EditorController {
   }
 
   #refresh(): void {
-    if (!this.#modeler) return;
+    if (!this.#modeler || this.overviewMode) return;
     const commandStack = getService(this.#modeler, 'commandStack');
     this.canUndo = commandStack.canUndo();
     this.canRedo = commandStack.canRedo();
@@ -767,6 +901,10 @@ class EditorController {
   }
 
   #fit(): void {
+    if (this.overviewMode) {
+      this.#overviewControls?.fit();
+      return;
+    }
     if (!this.#modeler) return;
     const canvas = getService(this.#modeler, 'canvas');
     canvas.zoom('fit-viewport');
@@ -775,7 +913,7 @@ class EditorController {
 
   #syncViewport(): void {
     // Pan/zoom fires many events per frame; coalesce them into one state update.
-    if (!this.#modeler || this.#viewportFrame) return;
+    if (this.overviewMode || !this.#modeler || this.#viewportFrame) return;
     this.#viewportFrame = requestAnimationFrame(() => {
       this.#viewportFrame = 0;
       if (!this.#modeler) return;
@@ -815,7 +953,7 @@ class EditorController {
   }
 
   #refreshSearchIndex(): void {
-    if (!this.#modeler) return;
+    if (!this.#modeler || this.overviewMode) return;
 
     const registry = getService<any>(this.#modeler, 'elementRegistry');
     const entries = new Map<string, SearchEntry>();
@@ -907,7 +1045,7 @@ class EditorController {
   }
 
   #zoomBy(factor: number): void {
-    if (!this.#modeler) return;
+    if (this.overviewMode || !this.#modeler) return;
     const canvas = getService(this.#modeler, 'canvas');
     const next = Math.min(4, Math.max(0.2, canvas.zoom() * factor));
     canvas.zoom(next);
@@ -943,7 +1081,7 @@ class EditorController {
 
   #update(mutator: (element: BpmnElement) => void): void {
     const element = this.#selected;
-    if (!element || this.simulationActive || this.readOnly) return;
+    if (!element || this.simulationActive || this.readOnly || this.overviewMode) return;
     mutator(element);
     this.selection = this.#snapshot(element);
   }

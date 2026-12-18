@@ -46,7 +46,7 @@ Status: accepted for v0.1. Last reviewed: 2026-12-14 against the installed `pack
 
 ## Renderer policy
 
-SVG for editing. Canvas for the minimap; diagrams above 5 000 elements open read-only until the user opts in. WebGL only if a measured benchmark proves 2D canvas insufficient.
+SVG for editing. Canvas for the minimap and for the >5 000-element overview; SVG editing is imported on demand when the user opts in. WebGL only if a measured benchmark proves 2D canvas insufficient.
 
 Benchmarks show SVG cost grows with object count while canvas stays nearly flat ([Boris Smus](https://smus.com/canvas-vs-svg-performance/)), but SVG wins on interaction, text editing, accessibility and CSS ([JointJS](https://www.jointjs.com/blog/svg-versus-canvas)). An editor needs the latter; a viewer needs the former.
 

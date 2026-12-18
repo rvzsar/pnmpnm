@@ -24,12 +24,16 @@ interface ModdleLike {
  * that can cross a worker boundary. Moddle elements keep references in
  * non-enumerable properties and expose methods on their prototype, so neither
  * structured clone nor JSON preserves a usable graph on its own.
+ *
+ * Traversal is iterative: a long chain of sequence flows would overflow the
+ * stack with a recursive walk.
  */
 export function serializeModdleGraph(root: ModdleLike): SerializedDefinitions {
   const nodes: SerializedNode[] = [];
   const index = new Map<string, SerializedNode>();
   const keys = new WeakMap<object, string>();
   const used = new Set<string>();
+  const pending: ModdleLike[] = [root];
   let generated = 0;
 
   const keyOf = (object: ModdleLike): string => {
@@ -55,17 +59,18 @@ export function serializeModdleGraph(root: ModdleLike): SerializedDefinitions {
     return value;
   };
 
-  const visitValue = (value: unknown): void => {
+  const collect = (value: unknown): void => {
     if (Array.isArray(value)) {
-      for (const item of value) visitValue(item);
+      for (const item of value) collect(item);
       return;
     }
-    if (value && typeof value === 'object') visit(value as ModdleLike);
+    if (value && typeof value === 'object') pending.push(value as ModdleLike);
   };
 
-  const visit = (object: ModdleLike): void => {
+  while (pending.length) {
+    const object = pending.pop()!;
     const key = keyOf(object);
-    if (index.has(key)) return;
+    if (index.has(key)) continue;
     if (typeof object.$type !== 'string' || !object.$type) {
       throw new Error('Cannot serialize a moddle node without a type');
     }
@@ -79,17 +84,16 @@ export function serializeModdleGraph(root: ModdleLike): SerializedDefinitions {
       if (name === '$type' || name === '$attrs' || name === '$parent') continue;
       const value = object[name];
       props[name] = encode(value);
-      visitValue(value);
+      collect(value);
     }
 
     const attrs = object.$attrs;
     if (attrs && Object.keys(attrs).length) node.attrs = { ...attrs };
     if (object.$parent) {
       node.parent = keyOf(object.$parent);
-      visit(object.$parent);
+      pending.push(object.$parent);
     }
-  };
+  }
 
-  visit(root);
   return { root: keyOf(root), nodes };
 }

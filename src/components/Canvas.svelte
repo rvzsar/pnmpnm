@@ -3,6 +3,7 @@
   import { editor } from '../lib/editor/controller.svelte';
   import BeginnerTour from './BeginnerTour.svelte';
   import Minimap from './Minimap.svelte';
+  import OverviewCanvas from './OverviewCanvas.svelte';
   import SearchPanel from './SearchPanel.svelte';
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
@@ -20,6 +21,7 @@
 <div class="canvas-wrap">
   <div
     class="canvas-host"
+    class:hidden={editor.overviewMode}
     class:labels-hidden={editor.labelsHidden}
     class:read-only={editor.readOnly}
     bind:this={container}
@@ -35,9 +37,17 @@
 
   {#if editor.readOnly}
     <div class="read-only-note" role="status">
-      <span>Большая схема: включён режим просмотра.</span>
+      <span>
+        {editor.overviewMode
+          ? 'Большая схема открыта в быстром просмотре.'
+          : 'Большая схема: включён режим просмотра.'}
+      </span>
       <button onclick={() => editor.allowEditing()}>Разрешить редактирование</button>
     </div>
+  {/if}
+
+  {#if editor.overviewMode}
+    <OverviewCanvas />
   {/if}
 
   {#if editor.rootIsNested}
@@ -46,7 +56,9 @@
     </button>
   {/if}
 
-  <Minimap />
+  {#if !editor.overviewMode}
+    <Minimap />
+  {/if}
   <SearchPanel />
   <WelcomeOverlay />
   <BeginnerTour />
@@ -98,6 +110,10 @@
 
   .read-only-note button:hover {
     border-color: var(--accent);
+  }
+
+  .canvas-host.hidden {
+    display: none;
   }
 
   .canvas-note {
