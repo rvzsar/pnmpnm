@@ -309,3 +309,26 @@ test('traps focus in the welcome dialog and closes dialogs with Escape', async (
   await page.keyboard.press('Escape');
   await expect(tour).toHaveCount(0);
 });
+
+test('filters the palette and reveals advanced properties on demand', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  const search = page.getByRole('searchbox', { name: 'Поиск элементов палитры' });
+  const taskEntry = page.locator('.djs-palette .entry[data-action="create.task"]');
+  const startEntry = page.locator('.djs-palette .entry[data-action="create.start-event"]');
+  await search.fill('task');
+  await expect(taskEntry).toBeVisible();
+  await expect(startEntry).toBeHidden();
+  await search.fill('');
+  await expect(startEntry).toBeVisible();
+
+  await page.locator('[data-element-id="Task_1"]').click();
+
+  const advanced = page.getByText('Дополнительно');
+  const assignee = page.locator('.panel input[placeholder="camunda:assignee"]');
+  await expect(advanced).toBeVisible();
+  await expect(assignee).toBeHidden();
+  await advanced.click();
+  await expect(assignee).toBeVisible();
+});

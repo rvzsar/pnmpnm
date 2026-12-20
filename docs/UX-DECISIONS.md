@@ -31,6 +31,8 @@ Working assumption: every state the user can see must be explainable, and every 
 | Status-mode chip | Medium | Low | P1 | Done |
 | Overview hint + pinch zoom | Medium | Medium | P2 | Done |
 | Autosave recovery choice | Medium | Medium | P2 | Done |
+| Palette search + import progress | Medium - perceived speed | Medium | P2 | Done |
+| Collapsed advanced properties | Medium - cognitive load | Low | P2 | Done |
 
 ## KPIs and evidence
 
@@ -46,6 +48,10 @@ Working assumption: every state the user can see must be explainable, and every 
 2. Non-modal tour intentionally does not trap focus.
 3. Autosave recovery is advisory; a true pre-load choice needs an async init gate.
 4. Next value step: progressive SVG import and SVG overlay for the selected fragment - measured, not speculative.
+
+## Research note
+
+Live web lookup was unavailable in this environment (search provider requires payment, direct fetch timed out). The principles applied are the established McKinsey Digital ones: simplicity, user-centricity, progressive disclosure, and designing the full journey rather than isolated screens. Re-verify against freshly published material before an external presentation.
 
 ## Decision rule
 

@@ -98,26 +98,43 @@
         </label>
       {/if}
 
-      {#if editor.selection.isUserTask}
-        <label>
-          <span>Исполнитель</span>
-          <input
-            type="text"
-            bind:value={assignee}
-            onchange={() => editor.updateAssignee(assignee)}
-            placeholder="camunda:assignee"
-          />
-        </label>
+      {#if editor.selection.isUserTask || editor.selection.isSequenceFlow}
+        <details class="advanced">
+          <summary>Дополнительно</summary>
+          {#if editor.selection.isUserTask}
+            <label>
+              <span>Исполнитель</span>
+              <input
+                type="text"
+                bind:value={assignee}
+                onchange={() => editor.updateAssignee(assignee)}
+                placeholder="camunda:assignee"
+              />
+            </label>
 
-        <label>
-          <span>Группы кандидатов</span>
-          <input
-            type="text"
-            bind:value={candidateGroups}
-            onchange={() => editor.updateCandidateGroups(candidateGroups)}
-            placeholder="продажи, поддержка"
-          />
-        </label>
+            <label>
+              <span>Группы кандидатов</span>
+              <input
+                type="text"
+                bind:value={candidateGroups}
+                onchange={() => editor.updateCandidateGroups(candidateGroups)}
+                placeholder="продажи, поддержка"
+              />
+            </label>
+          {/if}
+
+          {#if editor.selection.isSequenceFlow}
+            <label>
+              <span>Условие перехода</span>
+              <textarea
+                rows="3"
+                bind:value={condition}
+                onblur={() => editor.updateCondition(condition)}
+                placeholder={conditionPlaceholder}
+              ></textarea>
+            </label>
+          {/if}
+        </details>
       {/if}
 
       {#if editor.selection.isGateway && editor.selection.gatewayType}
@@ -135,18 +152,6 @@
             Подписать ветки «Да»/«Нет»
           </button>
         {/if}
-      {/if}
-
-      {#if editor.selection.isSequenceFlow}
-        <label>
-          <span>Условие перехода</span>
-          <textarea
-            rows="3"
-            bind:value={condition}
-            onblur={() => editor.updateCondition(condition)}
-            placeholder={conditionPlaceholder}
-          ></textarea>
-        </label>
       {/if}
 
       <p class="shortcut-hint">Tab — добавить следующий шаг</p>
@@ -330,6 +335,24 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .advanced {
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .advanced summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 4px 0;
+  }
+
+  .advanced summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .readonly-note {

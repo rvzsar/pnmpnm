@@ -60,7 +60,7 @@ function buildLargeDiagram(taskCount: number): string {
 </bpmn:definitions>`;
 }
 
-async function loadViaAutosave(page: Page, xml: string, name: string): Promise<void> {
+async function writeAutosave(page: Page, xml: string, name: string): Promise<void> {
   await page.goto('/');
   await expect(page.locator('.djs-palette')).toBeVisible();
   await page.evaluate(
@@ -88,6 +88,10 @@ async function loadViaAutosave(page: Page, xml: string, name: string): Promise<v
     },
     { text: xml, fileName: name }
   );
+}
+
+async function loadViaAutosave(page: Page, xml: string, name: string): Promise<void> {
+  await writeAutosave(page, xml, name);
   await page.reload();
 }
 
@@ -211,4 +215,13 @@ test('offers an explicit choice for a recovered autosave', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать заново' }).click();
   await expect(page.locator('.recovery')).toHaveCount(0);
   await expect(page.locator('.welcome')).toBeVisible();
+});
+
+test('shows progress while importing a large diagram', async ({ page }) => {
+  await writeAutosave(page, buildLargeDiagram(1000), 'progress.bpmn');
+  await page.reload();
+  const progress = page.locator('.import-progress');
+  await expect(progress).toBeVisible({ timeout: 5000 });
+  await expect(progress).toContainText('Разбор XML');
+  await expect(progress).toHaveCount(0, { timeout: 30000 });
 });

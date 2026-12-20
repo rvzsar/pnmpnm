@@ -95,6 +95,7 @@ class EditorController {
   #idleAutosave: number | null = null;
   #autosaveQueue: Promise<void> = Promise.resolve();
   #paletteButton: HTMLButtonElement | null = null;
+  #paletteSearch: HTMLInputElement | null = null;
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
@@ -157,6 +158,7 @@ class EditorController {
   overview = $state.raw<OverviewData | null>(null);
   overviewFocusId = $state('');
   overviewFocusToken = $state(0);
+  importProgress = $state<{ stage: string; percent: number } | null>(null);
   recoveryVisible = $state(false);
   recoveryAt = $state<number | null>(null);
   #readOnlyOptOut = false;
@@ -218,6 +220,8 @@ class EditorController {
     this.#searchIndexTimer = null;
     this.#paletteButton?.remove();
     this.#paletteButton = null;
+    this.#paletteSearch?.remove();
+    this.#paletteSearch = null;
     this.#popupObserver?.disconnect();
     this.#popupObserver = null;
     this.#modeler?.destroy();
@@ -807,22 +811,35 @@ class EditorController {
   }
 
   async #openXml(xml: string): Promise<void> {
-    const parsed = await this.#parseXML(xml);
-    if (parsed) {
-      const overview = buildOverview(parsed);
-      if (overview.size > LARGE_DIAGRAM_LIMIT) {
-        this.#enterOverview(xml, parsed, overview);
-        return;
-      }
-      try {
-        await this.#importGraph(parsed);
-        return;
-      } catch (error) {
-        // A hydrated graph is an optimization; never lose the file because of it.
-        console.warn('Worker import failed, retrying on the main thread.', error);
-      }
+    const showProgress = xml.length > 100_000;
+    if (showProgress) {
+      this.importProgress = { stage: 'Разбор XML', percent: 10 };
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     }
-    await this.#modeler!.importXML(xml);
+    try {
+      const parsed = await this.#parseXML(xml);
+      if (parsed) {
+        if (showProgress) {
+          this.importProgress = { stage: 'Построение вида', percent: 55 };
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+        const overview = buildOverview(parsed);
+        if (overview.size > LARGE_DIAGRAM_LIMIT) {
+          this.#enterOverview(xml, parsed, overview);
+          return;
+        }
+        try {
+          await this.#importGraph(parsed);
+          return;
+        } catch (error) {
+          // A hydrated graph is an optimization; never lose the file because of it.
+          console.warn('Worker import failed, retrying on the main thread.', error);
+        }
+      }
+      await this.#modeler!.importXML(xml);
+    } finally {
+      if (showProgress) this.importProgress = null;
+    }
   }
 
   #enterOverview(xml: string, graph: SerializedDefinitions, overview: OverviewData): void {
@@ -1163,7 +1180,22 @@ class EditorController {
     });
 
     palette.appendChild(button);
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'palette-search';
+    search.placeholder = 'Поиск';
+    search.setAttribute('aria-label', 'Поиск элементов палитры');
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      for (const entry of palette.querySelectorAll<HTMLElement>('.entry')) {
+        const text = `${entry.title} ${entry.dataset.action} ${entry.textContent ?? ''}`.toLowerCase();
+        entry.style.display = text.includes(query) ? '' : 'none';
+      }
+    });
+
+    palette.append(button, search);
     this.#paletteButton = button;
+    this.#paletteSearch = search;
     apply();
   }
 
