@@ -41,10 +41,23 @@
         <div class="recent">
           <h3>Недавние схемы</h3>
           {#each editor.recent as document (document.name)}
-            <button class="recent-item" onclick={() => void editor.openRecent(document.name)}>
-              <strong>{document.name}</strong>
-              <span>{new Date(document.updatedAt).toLocaleString('ru-RU')}</span>
-            </button>
+            <div class="recent-row">
+              <button class="recent-item" onclick={() => void editor.openRecent(document.name)}>
+                <strong>{document.name}</strong>
+                <span>{new Date(document.updatedAt).toLocaleString('ru-RU')}</span>
+              </button>
+              <button
+                class="recent-delete"
+                aria-label={`Удалить ${document.name}`}
+                title="Удалить"
+                onclick={(event) => {
+                  event.stopPropagation();
+                  void editor.deleteDiagram(document.name);
+                }}
+              >
+                ×
+              </button>
+            </div>
           {/each}
         </div>
       {/if}
@@ -95,6 +108,27 @@
     color: var(--muted);
     font-size: 12px;
     font-weight: 500;
+  }
+
+  .recent-row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .recent-delete {
+    flex: 0 0 32px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .recent-delete:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .recent-item {

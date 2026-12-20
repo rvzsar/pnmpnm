@@ -29,10 +29,24 @@
 </script>
 
 <footer class="statusbar">
-  <span class="file">
-    {editor.fileName}
-    {#if editor.dirty}<span class="dot" title="Есть несохранённые изменения"></span>{/if}
-  </span>
+  {#if editor.renaming}
+    <input
+      class="file-input"
+      bind:value={editor.renameValue}
+      onkeydown={(event) => {
+        if (event.key === 'Enter') void editor.commitRename();
+        else if (event.key === 'Escape') editor.cancelRename();
+      }}
+      onblur={() => void editor.commitRename()}
+      aria-label="Имя диаграммы"
+      autocomplete="off"
+    />
+  {:else}
+    <button class="file" onclick={() => editor.beginRename()} title="Переименовать диаграмму">
+      {editor.fileName}
+      {#if editor.dirty}<span class="dot" title="Есть несохранённые изменения"></span>{/if}
+    </button>
+  {/if}
   {#if editor.overviewMode}
     <span class="chip">Быстрый просмотр</span>
   {:else if editor.readOnly}
@@ -60,6 +74,29 @@
     background: var(--panel);
     color: var(--muted);
     font-size: 11.5px;
+  }
+
+  button.file {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: text;
+  }
+
+  button.file:hover {
+    color: var(--accent);
+  }
+
+  .file-input {
+    width: 180px;
+    padding: 2px 4px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
   }
 
   .chip {

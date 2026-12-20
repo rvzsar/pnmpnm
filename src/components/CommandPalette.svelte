@@ -13,6 +13,8 @@
     { id: 'new', label: 'Новая диаграмма', hint: 'Ctrl+N', run: () => void editor.newDiagram() },
     { id: 'open', label: 'Открыть файл', hint: 'Ctrl+O', run: () => void editor.open() },
     { id: 'save', label: 'Сохранить', hint: 'Ctrl+S', run: () => void editor.save() },
+    { id: 'rename', label: 'Переименовать диаграмму', hint: 'Имя', run: () => editor.beginRename() },
+    { id: 'delete', label: 'Удалить диаграмму', hint: 'Удалить', run: () => void editor.deleteDiagram() },
     { id: 'search', label: 'Поиск по диаграмме', hint: 'Ctrl+F', run: () => editor.openSearch() },
     { id: 'fit', label: 'Показать всю диаграмму', hint: 'Fit', run: () => editor.fit() },
     { id: 'theme', label: 'Сменить тему', hint: 'Тема', run: () => editor.toggleTheme() },

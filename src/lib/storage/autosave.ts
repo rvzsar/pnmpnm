@@ -101,3 +101,38 @@ export async function loadSnapshotByKey(key: string): Promise<StoredDocument | u
   const db = await getDb();
   return (await db.get(STORE, key)) as StoredDocument | undefined;
 }
+
+
+export async function renameDocument(oldName: string, newName: string): Promise<void> {
+  if (!newName || oldName === newName) return;
+  const db = await getDb();
+  const [keys, values] = await Promise.all([db.getAllKeys(STORE), db.getAll(STORE)]);
+
+  const transaction = db.transaction(STORE, 'readwrite');
+  keys.forEach((key, index) => {
+    const doc = values[index] as StoredDocument | undefined;
+    if (doc?.name === oldName) {
+      transaction.objectStore(STORE).put({ ...doc, name: newName }, key);
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+export async function deleteDocument(name: string): Promise<void> {
+  const db = await getDb();
+  const [keys, values] = await Promise.all([db.getAllKeys(STORE), db.getAll(STORE)]);
+
+  const transaction = db.transaction(STORE, 'readwrite');
+  keys.forEach((key, index) => {
+    if ((values[index] as StoredDocument | undefined)?.name === name) {
+      transaction.objectStore(STORE).delete(key);
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+}

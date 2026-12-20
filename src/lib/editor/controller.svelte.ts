@@ -21,14 +21,16 @@ import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
 import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
-import { baseName } from '../files/fileName';
+import { baseName, ensureExtension } from '../files/fileName';
 import {
   clearDocument,
+  deleteDocument,
   loadDocument,
   loadRecentDocuments,
   loadSnapshot,
   loadSnapshotByKey,
   loadSnapshots,
+  renameDocument,
   saveDocument,
   type RecentDocument,
   type StoredSnapshot
@@ -176,6 +178,8 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  renaming = $state(false);
+  renameValue = $state('');
   inspectorOpen = $state(false);
   inspectorPinned = $state(readInspectorPreference());
   historyOpen = $state(false);
@@ -679,6 +683,47 @@ class EditorController {
     this.selection = null;
     this.quality = this.#overviewQuality;
     if (!this.inspectorPinned) this.inspectorOpen = false;
+  }
+
+  beginRename(): void {
+    this.renameValue = this.fileName;
+    this.renaming = true;
+  }
+
+  cancelRename(): void {
+    this.renaming = false;
+  }
+
+  async commitRename(): Promise<void> {
+    const next = ensureExtension(this.renameValue.trim());
+    this.renaming = false;
+    if (!next || next === this.fileName) return;
+    try {
+      await renameDocument(this.fileName, next);
+      this.fileName = next;
+      this.error = null;
+      await this.#refreshRecent();
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  async deleteDiagram(name = this.fileName): Promise<void> {
+    if (!window.confirm(`Удалить диаграмму «${name}» из локального хранилища?`)) return;
+    try {
+      await deleteDocument(name);
+      if (name === this.fileName && this.#modeler) {
+        this.#fileHandle = null;
+        await this.#import(EMPTY_DIAGRAM_XML);
+        this.fileName = 'process.bpmn';
+        this.welcomeVisible = true;
+        this.dirty = false;
+      }
+      await this.#refreshRecent();
+      this.error = null;
+    } catch (error) {
+      this.error = message(error);
+    }
   }
 
   toggleInspector(): void {

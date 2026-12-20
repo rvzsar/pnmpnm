@@ -276,3 +276,20 @@ test('restores a diagram from the version history', async ({ page }) => {
   await dialog.locator('li button', { hasText: 'older.bpmn' }).click();
   await expect(page.locator('.statusbar')).toContainText('older.bpmn');
 });
+
+test('renames and deletes a local diagram', async ({ page }) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  await writeAutosave(page, buildLargeDiagram(10), 'old.bpmn');
+  await page.reload();
+
+  await page.getByRole('button', { name: 'old.bpmn' }).click();
+  const input = page.getByRole('textbox', { name: 'Имя диаграммы' });
+  await input.fill('new.bpmn');
+  await input.press('Enter');
+  await expect(page.locator('.statusbar')).toContainText('new.bpmn');
+
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Поиск команд' }).fill('Удалить диаграмму');
+  await page.getByRole('option', { name: /Удалить диаграмму/ }).click();
+  await expect(page.locator('.statusbar')).toContainText('process.bpmn');
+});
