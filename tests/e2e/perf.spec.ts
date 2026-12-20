@@ -242,7 +242,7 @@ test('opens a diagram dropped onto the canvas', async ({ page }) => {
 test('reopens a recent diagram from the welcome screen', async ({ page }) => {
   await writeAutosave(page, buildLargeDiagram(10), 'recent.bpmn');
   await page.reload();
-  await page.getByRole('button', { name: 'Создать' }).click();
+  await page.getByRole('button', { name: 'Создать', exact: true }).click();
   const recent = page.locator('.recent-item', { hasText: 'recent.bpmn' });
   await expect(recent).toBeVisible();
   await recent.click();
