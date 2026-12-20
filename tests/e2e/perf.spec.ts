@@ -248,3 +248,31 @@ test('reopens a recent diagram from the welcome screen', async ({ page }) => {
   await recent.click();
   await expect(page.locator('.statusbar')).toContainText('recent.bpmn');
 });
+
+test('restores a diagram from the version history', async ({ page }) => {
+  await writeAutosave(page, buildLargeDiagram(10), 'latest.bpmn');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('bpm-editor', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const store = db.transaction('documents', 'readwrite').objectStore('documents');
+    store.put(
+      { xml: '<definitions/>', name: 'older.bpmn', updatedAt: Date.now() - 60000 },
+      'snapshot:1'
+    );
+    await new Promise<void>((resolve) => {
+      store.transaction.oncomplete = () => resolve();
+    });
+    db.close();
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'История' }).click();
+  const dialog = page.getByRole('dialog', { name: 'История версий' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('older.bpmn');
+  await dialog.locator('li button', { hasText: 'older.bpmn' }).click();
+  await expect(page.locator('.statusbar')).toContainText('older.bpmn');
+});

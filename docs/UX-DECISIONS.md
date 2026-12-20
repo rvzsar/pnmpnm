@@ -37,6 +37,8 @@ Working assumption: every state the user can see must be explainable, and every 
 | Clickable quality checklist | High - closes the feedback loop | Low | P1 | Done |
 | Command palette Ctrl+K | Medium - expert speed | Medium | P2 | Done |
 | Search counter and cycling | Medium - less scanning | Low | P2 | Done |
+| Subprocess breadcrumbs | Medium - wayfinding | Low | P2 | Done |
+| Autosave version history | Medium - data trust | Medium | P2 | Done |
 
 ## KPIs and evidence
 

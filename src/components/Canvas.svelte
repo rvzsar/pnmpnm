@@ -75,10 +75,17 @@
     <OverviewCanvas />
   {/if}
 
-  {#if editor.rootIsNested}
-    <button class="root-back" onclick={() => editor.goToParentRoot()}>
-      ← {editor.rootName || 'Вернуться'}
-    </button>
+  {#if editor.breadcrumbs.length > 1}
+    <nav class="root-breadcrumbs" aria-label="Путь по подпроцессам">
+      {#each editor.breadcrumbs as crumb, index (crumb.id)}
+        {#if index > 0}<span class="separator" aria-hidden="true">/</span>{/if}
+        {#if index === editor.breadcrumbs.length - 1}
+          <span class="current">{crumb.name}</span>
+        {:else}
+          <button onclick={() => editor.goToRoot(index)}>{crumb.name}</button>
+        {/if}
+      {/each}
+    </nav>
   {/if}
 
   <ImportProgress />
@@ -169,24 +176,45 @@
     font-size: 13px;
   }
 
-  .root-back {
+  .root-breadcrumbs {
     position: absolute;
     top: 14px;
     left: 14px;
     z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 28px);
     padding: 6px 10px;
+    overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 7px;
     background: var(--surface);
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 600;
     box-shadow: 0 4px 12px var(--shadow);
+    font-size: 12px;
+    white-space: nowrap;
   }
 
-  .root-back:hover {
-    border-color: var(--accent);
+  .root-breadcrumbs button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .root-breadcrumbs button:hover,
+  .root-breadcrumbs button:focus-visible {
     color: var(--accent);
+  }
+
+  .root-breadcrumbs .current {
+    font-weight: 600;
+  }
+
+  .root-breadcrumbs .separator {
+    color: var(--muted);
   }
 
   .canvas-error {

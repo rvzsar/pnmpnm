@@ -78,3 +78,26 @@ export async function clearDocument(): Promise<void> {
   const db = await getDb();
   await db.delete(STORE, KEY);
 }
+export interface StoredSnapshot extends StoredDocument {
+  key: string;
+}
+
+export async function loadSnapshots(): Promise<StoredSnapshot[]> {
+  const db = await getDb();
+  const [keys, values] = await Promise.all([db.getAllKeys(STORE), db.getAll(STORE)]);
+  return keys
+    .map((key, index) => ({ key: String(key), ...(values[index] as StoredDocument) }))
+    .filter(
+      (doc) =>
+        doc.key.startsWith(SNAPSHOT_PREFIX) &&
+        typeof doc.name === 'string' &&
+        typeof doc.updatedAt === 'number'
+    )
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_SNAPSHOTS);
+}
+
+export async function loadSnapshotByKey(key: string): Promise<StoredDocument | undefined> {
+  const db = await getDb();
+  return (await db.get(STORE, key)) as StoredDocument | undefined;
+}

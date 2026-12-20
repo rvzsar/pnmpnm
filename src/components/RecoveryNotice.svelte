@@ -9,6 +9,7 @@
         ? ` от ${new Date(editor.recoveryAt).toLocaleString('ru-RU')}`
         : ''}.
     </span>
+    <button onclick={() => void editor.openHistory()}>Все версии</button>
     <button onclick={() => editor.dismissRecovery()}>Оставить</button>
     <button class="discard" onclick={() => void editor.discardRecovery()}>Начать заново</button>
   </div>

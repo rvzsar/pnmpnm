@@ -55,6 +55,9 @@
     >
       Открыть
     </button>
+    <button onclick={() => void editor.openHistory()} title="История версий" disabled={!ready}>
+      История
+    </button>
     <button class="primary" onclick={() => void editor.save()} title="Сохранить (Ctrl+S)" disabled={!ready}>
       Сохранить
     </button>

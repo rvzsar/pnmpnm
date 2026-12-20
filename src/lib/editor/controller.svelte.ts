@@ -13,6 +13,7 @@ import {
 import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
 import { buildOverview } from '../overview/build';
+import { updateBreadcrumbs } from '../bpmn/rootStack';
 import type { OverviewData } from '../overview/types';
 import { overviewToSvg } from '../overview/exportSvg';
 import { readAssignee, readCandidateGroups, readCondition, readDocumentation } from '../bpmn/properties';
@@ -26,8 +27,11 @@ import {
   loadDocument,
   loadRecentDocuments,
   loadSnapshot,
+  loadSnapshotByKey,
+  loadSnapshots,
   saveDocument,
-  type RecentDocument
+  type RecentDocument,
+  type StoredSnapshot
 } from '../storage/autosave';
 
 export interface SelectionSnapshot {
@@ -107,6 +111,7 @@ class EditorController {
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
   #rootElement: DiagramElement | null = null;
+  #rootStack: DiagramElement[] = [];
   #searchEntries: SearchEntry[] = [];
   #searchEntryMap: Map<string, SearchEntry> | null = null;
   #searchEntriesDirty = false;
@@ -160,6 +165,7 @@ class EditorController {
   theme = $state<Theme>(readTheme());
   rootIsNested = $state(false);
   rootName = $state('');
+  breadcrumbs = $state<Array<{ id: string; name: string }>>([]);
   storageAvailable = $state(true);
   readOnly = $state(false);
   overviewMode = $state(false);
@@ -169,6 +175,8 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  historyOpen = $state(false);
+  snapshots = $state<StoredSnapshot[]>([]);
   recoveryVisible = $state(false);
   recoveryAt = $state<number | null>(null);
   #readOnlyOptOut = false;
@@ -607,11 +615,15 @@ class EditorController {
     this.overviewFocusToken += 1;
   }
 
-  goToParentRoot(): void {
+  goToRoot(index: number): void {
     if (this.overviewMode || !this.#modeler) return;
-    const parent = this.#rootElement?.parent as DiagramElement | undefined;
-    if (!parent) return;
-    getService<any>(this.#modeler, 'canvas').setRootElement(parent);
+    const root = this.#rootStack[index];
+    if (!root || root === this.#rootElement) return;
+    getService<any>(this.#modeler, 'canvas').setRootElement(root);
+  }
+
+  goToParentRoot(): void {
+    this.goToRoot(this.#rootStack.length - 2);
   }
 
   focusQualityIssue(elementId: string): void {
@@ -626,6 +638,35 @@ class EditorController {
     if (!element) return;
     getService<any>(this.#modeler, 'selection').select(element);
     getService<any>(this.#modeler, 'canvas').scrollToElement(element, 80);
+  }
+
+  async openHistory(): Promise<void> {
+    try {
+      this.snapshots = await loadSnapshots();
+      this.historyOpen = true;
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  closeHistory(): void {
+    this.historyOpen = false;
+  }
+
+  async restoreSnapshot(key: string): Promise<void> {
+    if (!this.#modeler) return;
+    if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
+    try {
+      const document = await loadSnapshotByKey(key);
+      if (!document) return;
+      await this.#import(document.xml);
+      this.fileName = document.name;
+      this.welcomeVisible = false;
+      this.dirty = false;
+      this.historyOpen = false;
+    } catch (error) {
+      this.error = message(error);
+    }
   }
 
   toggleCommands(): void {
@@ -830,8 +871,10 @@ class EditorController {
     });
 
     eventBus.on('root.set', (event: { element: DiagramElement }) => {
+      console.log('DBG root', event.element?.id, (event.element as any)?.parent?.id, this.#rootStack.map((e) => e.id));
       this.#rootElement = event.element ?? null;
-      this.rootIsNested = Boolean(event.element?.parent);
+      this.#syncRootStack(event.element);
+      this.rootIsNested = this.#rootStack.length > 1;
       this.rootName = event.element?.businessObject?.name ?? '';
     });
 
@@ -1018,6 +1061,37 @@ class EditorController {
       this.autosave = 'error';
       this.error = message(error);
     }
+  }
+
+  #syncRootStack(root: DiagramElement | null): void {
+    if (!root) {
+      this.#rootStack = [];
+      this.breadcrumbs = [];
+      return;
+    }
+    const nodeOf = (element: DiagramElement) => {
+      const ancestors: string[] = [];
+      let parent = element.parent as DiagramElement | undefined;
+      while (parent) {
+        ancestors.push(parent.id);
+        parent = parent.parent as DiagramElement | undefined;
+      }
+      return {
+        id: element.id,
+        name: (element.businessObject?.name as string) || 'Процесс',
+        ancestors
+      };
+    };
+
+    const nextNode = nodeOf(root);
+    const nodes = updateBreadcrumbs(
+      this.#rootStack.map(nodeOf),
+      nextNode
+    );
+    this.#rootStack = nodes.map((node) =>
+      node.id === nextNode.id ? root : this.#rootStack.find((element) => element.id === node.id)!
+    );
+    this.breadcrumbs = nodes.map(({ id, name }) => ({ id, name }));
   }
 
   #applyLargeDiagramGuard(): void {

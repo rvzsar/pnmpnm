@@ -6,6 +6,7 @@
   import StatusBar from './components/StatusBar.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import CommandPalette from './components/CommandPalette.svelte';
+  import SnapshotHistory from './components/SnapshotHistory.svelte';
   import { editor } from './lib/editor/controller.svelte';
 
   let helpOpen = $state(false);
@@ -88,3 +89,4 @@
 
 <HelpPanel bind:open={helpOpen} />
 <CommandPalette />
+<SnapshotHistory />
