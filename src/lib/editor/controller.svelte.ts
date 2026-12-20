@@ -175,6 +175,8 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  inspectorOpen = $state(false);
+  inspectorPinned = $state(readInspectorPreference());
   historyOpen = $state(false);
   snapshots = $state<StoredSnapshot[]>([]);
   recoveryVisible = $state(false);
@@ -219,6 +221,7 @@ class EditorController {
         ? (this.overview?.entries.length ?? 0) > 0
         : this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
+      this.inspectorOpen = this.inspectorPinned;
       await this.#refreshRecent();
       if (stored) {
         this.recoveryVisible = true;
@@ -611,6 +614,7 @@ class EditorController {
     snapshot.documentation = this.overview?.entries.find((entry) => entry.id === id)?.documentation ?? '';
     this.selection = snapshot;
     this.quality = [];
+    if (!this.inspectorPinned) this.inspectorOpen = true;
     this.overviewFocusId = id;
     this.overviewFocusToken += 1;
   }
@@ -667,6 +671,12 @@ class EditorController {
     } catch (error) {
       this.error = message(error);
     }
+  }
+
+  toggleInspector(): void {
+    this.inspectorOpen = !this.inspectorOpen;
+    this.inspectorPinned = this.inspectorOpen;
+    writeInspectorPreference(this.inspectorPinned);
   }
 
   toggleCommands(): void {
@@ -834,6 +844,7 @@ class EditorController {
       this.#selected = element;
       this.selection = element ? this.#snapshot(element) : null;
       if (!element) this.quality = checkQuality(this.#lastElements);
+      if (!this.inspectorPinned) this.inspectorOpen = Boolean(element);
     });
 
     eventBus.on(
@@ -909,6 +920,7 @@ class EditorController {
     const previousOptOut = this.#readOnlyOptOut;
     this.readOnly = false;
     this.#readOnlyOptOut = false;
+    if (!this.inspectorPinned) this.inspectorOpen = false;
     try {
       await this.#openXml(xml);
       this.#selected = null;
@@ -1475,6 +1487,23 @@ function writeTourSeen(): void {
     localStorage.setItem('bpm.tour.seen', 'true');
   } catch {
     // ignore
+  }
+}
+
+function readInspectorPreference(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem('bpm.inspector.pinned') === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeInspectorPreference(pinned: boolean): void {
+  try {
+    localStorage.setItem('bpm.inspector.pinned', String(pinned));
+  } catch {
+    // localStorage may be unavailable; the session state still works.
   }
 }
 

@@ -20,11 +20,17 @@
 
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const mod = event.ctrlKey || event.metaKey;
       const target = event.target as HTMLElement | null;
       const editable =
         target?.isContentEditable ||
         (target ? ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) : false);
+
+      if (event.key === 'Escape' && editor.inspectorOpen && !editor.searchOpen) {
+        editor.toggleInspector();
+        return;
+      }
 
       if (event.key === 'Escape' && editor.searchOpen) {
         editor.closeSearch();

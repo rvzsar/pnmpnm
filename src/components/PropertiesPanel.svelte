@@ -10,7 +10,6 @@
   let candidateGroups = $state('');
   let condition = $state('');
   let gatewayType = $state('exclusive');
-  let sheetOpen = $state(false);
 
   $effect(() => {
     const selection = editor.selection;
@@ -25,15 +24,38 @@
   });
 </script>
 
-<aside class="panel" class:open={sheetOpen} aria-label="Свойства">
+<aside class="panel" class:open={editor.inspectorOpen} aria-label="Свойства">
+  {#if !editor.inspectorOpen}
+    <div class="rail">
+      <button
+        class="rail-button"
+        aria-label="Развернуть свойства"
+        title="Свойства"
+        onclick={() => editor.toggleInspector()}
+      >
+        <span aria-hidden="true">☰</span>
+        <span class="rail-label">Свойства</span>
+      </button>
+      {#if editor.quality.some((check) => !check.ok)}
+        <button
+          class="rail-issue"
+          aria-label={`Качество схемы: ${editor.quality.filter((check) => !check.ok).length} замечаний`}
+          title="Качество схемы"
+          onclick={() => editor.toggleInspector()}
+        >
+          !{editor.quality.filter((check) => !check.ok).length}
+        </button>
+      {/if}
+    </div>
+  {:else}
   <div class="panel-head">
     <h2>Свойства</h2>
     <button
       class="sheet-toggle"
-      onclick={() => (sheetOpen = !sheetOpen)}
-      aria-label={sheetOpen ? 'Свернуть свойства' : 'Развернуть свойства'}
+      onclick={() => editor.toggleInspector()}
+      aria-label="Свернуть свойства"
     >
-      {sheetOpen ? '▾' : '▴'}
+      ▾
     </button>
   </div>
 
@@ -171,17 +193,74 @@
       <p class="shortcut-hint">Tab — добавить следующий шаг</p>
     </div>
   {/if}
+  {/if}
 </aside>
 
 <style>
   .panel {
     display: flex;
-    flex: 0 0 300px;
+    flex: 0 0 56px;
     flex-direction: column;
-    width: 300px;
+    width: 56px;
     min-height: 0;
     border-left: 1px solid var(--border);
     background: var(--panel);
+    transition: width 0.18s ease, flex-basis 0.18s ease;
+  }
+
+  .panel.open {
+    flex-basis: 300px;
+    width: 300px;
+  }
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px;
+  }
+
+  .rail-button,
+  .rail-issue {
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .rail-button {
+    width: 40px;
+    padding: 8px 0;
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .rail-label {
+    writing-mode: vertical-rl;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .rail-issue {
+    width: 28px;
+    height: 28px;
+    border-color: var(--accent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 11px;
+  }
+
+  .rail-button:hover,
+  .rail-issue:hover,
+  .rail-button:focus-visible,
+  .rail-issue:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .panel-head {
@@ -447,7 +526,7 @@
   }
 
   @media (max-width: 1000px) {
-    .panel {
+    .panel.open {
       flex-basis: 260px;
       width: 260px;
     }

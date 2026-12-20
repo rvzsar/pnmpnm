@@ -55,7 +55,14 @@ Working assumption: every state the user can see must be explainable, and every 
 3. Autosave recovery is advisory; a true pre-load choice needs an async init gate.
 4. Next value step: progressive SVG import and SVG overlay for the selected fragment - measured, not speculative.
 
-## Research note
+## Fresh research applied (verified 2026-12-20)
+
+- Material 3 Expressive (May 2025): the navigation drawer is no longer recommended; use a collapsed/expanded navigation rail, expanded rail replaces the drawer, modal on compact/medium breakpoints. Applied as a 56 px rail that expands to a 300 px inspector on desktop and overlays on small screens.
+- W3C ARIA APG dialog pattern (current): modal dialogs contain Tab, Escape closes, focus moves inside on open, dialog is labelled and aria-modal. Already implemented for welcome, command palette, help and history dialogs; the inspector itself stays non-modal.
+- NN/g progressive disclosure (classic, 2006; still the canonical rule): defer advanced/rarely used features to a secondary screen. Applied to Camunda fields and condition expressions.
+- Decision: the inspector is no longer a permanently open third of the canvas. It is a rail, expands on selection, can be pinned (persisted), and collapses on Escape.
+
+## Older research note
 
 Live web lookup was unavailable in this environment (search provider requires payment, direct fetch timed out). The principles applied are the established McKinsey Digital ones: simplicity, user-centricity, progressive disclosure, and designing the full journey rather than isolated screens. Re-verify against freshly published material before an external presentation.
 
