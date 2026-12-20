@@ -115,4 +115,17 @@ describe('checkQuality', () => {
 
     expect(checks.find((check) => check.id === 'connected')?.ok).toBe(true);
   });
+
+  it('points a failed connectivity check at the disconnected element', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const end = node('End', 'bpmn:EndEvent');
+    const orphan = node('Orphan', 'bpmn:Task');
+    connect(start, task);
+    connect(task, end);
+
+    const checks = checkQuality([start, task, end, orphan] as never[]);
+
+    expect(checks.find((check) => check.id === 'connected')?.elementId).toBe('Orphan');
+  });
 });

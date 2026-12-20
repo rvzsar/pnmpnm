@@ -5,6 +5,7 @@ export interface QualityCheck {
   label: string;
   ok: boolean;
   hint?: string;
+  elementId?: string;
 }
 
 interface FlowElement extends BpmnElement {
@@ -44,6 +45,7 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
   let hasStart = false;
   let hasEnd = false;
   let connected = true;
+  let disconnectedId: string | undefined;
 
   // Single pass: collect flow nodes and evaluate connectivity at the same time.
   for (const element of elements) {
@@ -56,11 +58,16 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
     if (!connected) continue;
     const incoming = element.incoming?.length ?? 0;
     const outgoing = element.outgoing?.length ?? 0;
-    if (element.type === 'bpmn:StartEvent') connected = outgoing > 0;
-    else if (element.type === 'bpmn:EndEvent') connected = incoming > 0;
+    let ok: boolean;
+    if (element.type === 'bpmn:StartEvent') ok = outgoing > 0;
+    else if (element.type === 'bpmn:EndEvent') ok = incoming > 0;
     // Boundary events are attached to an activity and have no incoming flow.
-    else if (element.type === 'bpmn:BoundaryEvent') connected = outgoing > 0;
-    else connected = incoming > 0 && outgoing > 0;
+    else if (element.type === 'bpmn:BoundaryEvent') ok = outgoing > 0;
+    else ok = incoming > 0 && outgoing > 0;
+    if (!ok) {
+      connected = false;
+      disconnectedId = element.id;
+    }
   }
 
   const gatewayHint = findGatewayMismatch(nodes);
@@ -68,12 +75,23 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
   return [
     { id: 'start', label: 'Есть стартовое событие', ok: hasStart },
     { id: 'end', label: 'Есть конечное событие', ok: hasEnd },
-    { id: 'connected', label: 'Все элементы соединены', ok: connected },
-    { id: 'gateways', label: 'Шлюзы согласованы', ok: !gatewayHint, hint: gatewayHint }
+    { id: 'connected', label: 'Все элементы соединены', ok: connected, elementId: disconnectedId },
+    {
+      id: 'gateways',
+      label: 'Шлюзы согласованы',
+      ok: !gatewayHint,
+      hint: gatewayHint?.hint,
+      elementId: gatewayHint?.elementId
+    }
   ];
 }
 
-function findGatewayMismatch(nodes: FlowElement[]): string | undefined {
+interface GatewayMismatch {
+  hint: string;
+  elementId: string;
+}
+
+function findGatewayMismatch(nodes: FlowElement[]): GatewayMismatch | undefined {
   for (const split of nodes) {
     if (!split.type.endsWith('Gateway')) continue;
     if ((split.outgoing?.length ?? 0) < 2) continue;
@@ -89,7 +107,10 @@ function findGatewayMismatch(nodes: FlowElement[]): string | undefined {
 
       if (node.type.endsWith('Gateway') && (node.incoming?.length ?? 0) > 1) {
         if (node.type !== split.type) {
-          return `«${displayName(split)}» открывает, а «${displayName(node)}» закрывает`;
+          return {
+            hint: `«${displayName(split)}» открывает, а «${displayName(node)}» закрывает`,
+            elementId: split.id
+          };
         }
         break;
       }

@@ -28,9 +28,50 @@ export async function loadDocument(): Promise<StoredDocument | undefined> {
   return (await db.get(STORE, KEY)) as StoredDocument | undefined;
 }
 
+const SNAPSHOT_PREFIX = 'snapshot:';
+const MAX_SNAPSHOTS = 8;
+
 export async function saveDocument(document: StoredDocument): Promise<void> {
   const db = await getDb();
   await db.put(STORE, document, KEY);
+  await db.put(STORE, document, `${SNAPSHOT_PREFIX}${document.updatedAt}`);
+
+  const keys = (await db.getAllKeys(STORE))
+    .filter((key): key is string => typeof key === 'string' && key.startsWith(SNAPSHOT_PREFIX))
+    .sort();
+  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SNAPSHOTS))) {
+    await db.delete(STORE, old);
+  }
+}
+
+export interface RecentDocument {
+  name: string;
+  updatedAt: number;
+}
+
+export async function loadRecentDocuments(): Promise<RecentDocument[]> {
+  const db = await getDb();
+  const values = (await db.getAll(STORE)) as StoredDocument[];
+  const seen = new Set<string>();
+
+  return values
+    .filter((doc) => doc && typeof doc.name === 'string' && typeof doc.updatedAt === 'number')
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((doc) => {
+      if (seen.has(doc.name)) return false;
+      seen.add(doc.name);
+      return true;
+    })
+    .slice(0, 5)
+    .map(({ name, updatedAt }) => ({ name, updatedAt }));
+}
+
+export async function loadSnapshot(name: string): Promise<StoredDocument | undefined> {
+  const db = await getDb();
+  const values = (await db.getAll(STORE)) as StoredDocument[];
+  return values
+    .filter((doc) => doc?.name === name && typeof doc.xml === 'string')
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
 }
 
 export async function clearDocument(): Promise<void> {

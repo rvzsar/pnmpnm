@@ -49,11 +49,25 @@
         <ul class="checks">
           {#each editor.quality as check}
             <li class:ok={check.ok}>
-              <span class="mark" aria-hidden="true">{check.ok ? '✓' : '!'}</span>
-              <span class="check-text">
-                {check.label}
-                {#if check.hint}<small>{check.hint}</small>{/if}
-              </span>
+              {#if !check.ok && check.elementId}
+                <button
+                  class="check-jump"
+                  aria-label={`Перейти к проблеме: ${check.label}`}
+                  onclick={() => editor.focusQualityIssue(check.elementId!)}
+                >
+                  <span class="mark" aria-hidden="true">!</span>
+                  <span class="check-text">
+                    {check.label}
+                    {#if check.hint}<small>{check.hint}</small>{/if}
+                  </span>
+                </button>
+              {:else}
+                <span class="mark" aria-hidden="true">{check.ok ? '✓' : '!'}</span>
+                <span class="check-text">
+                  {check.label}
+                  {#if check.hint}<small>{check.hint}</small>{/if}
+                </span>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -335,6 +349,29 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  .check-jump {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .check-jump:hover .check-text {
+    color: var(--accent);
+  }
+
+  .check-jump:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .advanced {

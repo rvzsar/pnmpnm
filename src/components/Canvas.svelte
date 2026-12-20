@@ -10,6 +10,21 @@
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
   let container: HTMLDivElement;
+  let dropping = $state(false);
+
+  function onDragOver(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    dropping = true;
+  }
+
+  function onDrop(event: DragEvent): void {
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    event.preventDefault();
+    dropping = false;
+    void editor.openDroppedFile(file);
+  }
 
   onMount(() => {
     void editor.init(container);
@@ -20,7 +35,15 @@
   });
 </script>
 
-<div class="canvas-wrap">
+<div
+  class="canvas-wrap"
+  class:dropping
+  role="region"
+  aria-label="Холст редактора"
+  ondragover={onDragOver}
+  ondragleave={() => (dropping = false)}
+  ondrop={onDrop}
+>
   <div
     class="canvas-host"
     class:hidden={editor.overviewMode}
@@ -115,6 +138,21 @@
 
   .read-only-note button:hover {
     border-color: var(--accent);
+  }
+
+  .canvas-wrap.dropping::after {
+    content: 'Отпустите файл .bpmn или .xml';
+    position: absolute;
+    inset: 12px;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    border: 3px dashed var(--accent);
+    border-radius: 12px;
+    background: var(--overlay);
+    color: var(--text);
+    font-size: 15px;
+    pointer-events: none;
   }
 
   .canvas-host.hidden {

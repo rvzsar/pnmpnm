@@ -21,7 +21,14 @@ import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
 import { baseName } from '../files/fileName';
-import { clearDocument, loadDocument, saveDocument } from '../storage/autosave';
+import {
+  clearDocument,
+  loadDocument,
+  loadRecentDocuments,
+  loadSnapshot,
+  saveDocument,
+  type RecentDocument
+} from '../storage/autosave';
 
 export interface SelectionSnapshot {
   id: string;
@@ -104,6 +111,7 @@ class EditorController {
   #searchEntryMap: Map<string, SearchEntry> | null = null;
   #searchEntriesDirty = false;
   #searchResultFrame = 0;
+  #searchCycled = false;
   #searchIndexVersion = -1;
   #decorated = new WeakMap<Element, string>();
   #lastElements: DiagramElement[] = [];
@@ -159,6 +167,8 @@ class EditorController {
   overviewFocusId = $state('');
   overviewFocusToken = $state(0);
   importProgress = $state<{ stage: string; percent: number } | null>(null);
+  recent = $state<RecentDocument[]>([]);
+  commandOpen = $state(false);
   recoveryVisible = $state(false);
   recoveryAt = $state<number | null>(null);
   #readOnlyOptOut = false;
@@ -201,6 +211,7 @@ class EditorController {
         ? (this.overview?.entries.length ?? 0) > 0
         : this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
+      await this.#refreshRecent();
       if (stored) {
         this.recoveryVisible = true;
         this.recoveryAt = stored.updatedAt;
@@ -261,6 +272,56 @@ class EditorController {
     }
   }
 
+  async #refreshRecent(): Promise<void> {
+    try {
+      this.recent = await loadRecentDocuments();
+    } catch {
+      // A missing history must not block editing.
+    }
+  }
+
+  async openRecent(name: string): Promise<void> {
+    if (!this.#modeler) {
+      this.error = 'Редактор ещё загружается, попробуйте снова.';
+      return;
+    }
+    if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
+    try {
+      const document = await loadSnapshot(name);
+      if (!document) {
+        this.error = 'Резервная копия не найдена.';
+        return;
+      }
+      await this.#import(document.xml);
+      this.fileName = document.name;
+      this.welcomeVisible = false;
+      this.dirty = false;
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  async openDroppedFile(file: File): Promise<void> {
+    if (!this.#modeler) {
+      this.error = 'Редактор ещё загружается, попробуйте снова.';
+      return;
+    }
+    if (!/\.(bpmn|xml)$/i.test(file.name)) {
+      this.error = 'Поддерживаются файлы .bpmn и .xml.';
+      return;
+    }
+    if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
+    try {
+      await this.#import(await file.text());
+      this.#fileHandle = null;
+      this.fileName = file.name;
+      this.welcomeVisible = false;
+      this.dirty = false;
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
   async loadTemplate(id: string): Promise<void> {
     const template = findTemplate(id);
     if (!template) return;
@@ -279,6 +340,7 @@ class EditorController {
     this.recoveryVisible = false;
     try {
       await clearDocument();
+      await this.#refreshRecent();
       this.lastSavedAt = null;
       await this.#import(EMPTY_DIAGRAM_XML);
       this.welcomeVisible = true;
@@ -552,6 +614,28 @@ class EditorController {
     getService<any>(this.#modeler, 'canvas').setRootElement(parent);
   }
 
+  focusQualityIssue(elementId: string): void {
+    if (this.overviewMode) {
+      this.selectOverviewElement(elementId);
+      return;
+    }
+    if (!this.#modeler) return;
+    const element = getService<any>(this.#modeler, 'elementRegistry').get(elementId) as
+      | BpmnElement
+      | undefined;
+    if (!element) return;
+    getService<any>(this.#modeler, 'selection').select(element);
+    getService<any>(this.#modeler, 'canvas').scrollToElement(element, 80);
+  }
+
+  toggleCommands(): void {
+    this.commandOpen = !this.commandOpen;
+  }
+
+  closeCommands(): void {
+    this.commandOpen = false;
+  }
+
   openSearch(): void {
     if (!this.#searchEntryMap || this.#searchIndexVersion !== this.diagramVersion) {
       this.#flushSearchIndex();
@@ -572,12 +656,26 @@ class EditorController {
     this.#syncSearchEntries();
     this.searchResults = searchEntries(this.#searchEntries, query);
     this.searchIndex = 0;
+    this.#searchCycled = false;
+  }
+
+  advanceSearchSelection(): void {
+    const count = this.searchResults.length;
+    if (!count) return;
+    if (!this.#searchCycled) {
+      this.#searchCycled = true;
+      this.selectSearchResult(this.searchIndex);
+      return;
+    }
+    this.searchIndex = (this.searchIndex + 1) % count;
+    this.selectSearchResult(this.searchIndex);
   }
 
   moveSearchSelection(delta: number): void {
     const count = this.searchResults.length;
     if (!count) return;
     this.searchIndex = (this.searchIndex + delta + count) % count;
+    this.#searchCycled = true;
   }
 
   selectSearchResult(index = this.searchIndex): void {
@@ -915,6 +1013,7 @@ class EditorController {
       this.#lastAutosavedVersion = version;
       this.lastSavedAt = updatedAt;
       this.autosave = 'saved';
+      await this.#refreshRecent();
     } catch (error) {
       this.autosave = 'error';
       this.error = message(error);

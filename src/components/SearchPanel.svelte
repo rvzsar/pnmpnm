@@ -32,7 +32,7 @@
       editor.moveSearchSelection(-1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      editor.selectSearchResult();
+      editor.advanceSearchSelection();
     }
   }
 
@@ -83,6 +83,9 @@
       {/if}
     {/if}
 
+    {#if editor.searchQuery.trim() && editor.searchResults.length}
+      <p class="counter">{editor.searchIndex + 1} из {editor.searchResults.length}</p>
+    {/if}
     <p class="hint">↑↓ выбор · Enter перейти · Esc закрыть</p>
   </div>
 {/if}
@@ -195,6 +198,13 @@
     margin: 10px 8px 6px;
     color: var(--muted);
     font-size: 12px;
+  }
+
+  .counter {
+    margin: 6px 0 0;
+    color: var(--accent);
+    font-size: 11.5px;
+    text-align: right;
   }
 
   .hint {

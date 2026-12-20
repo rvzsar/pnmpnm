@@ -33,6 +33,10 @@ Working assumption: every state the user can see must be explainable, and every 
 | Autosave recovery choice | Medium | Medium | P2 | Done |
 | Palette search + import progress | Medium - perceived speed | Medium | P2 | Done |
 | Collapsed advanced properties | Medium - cognitive load | Low | P2 | Done |
+| Recent diagrams + drag-and-drop | High - time to first value | Medium | P1 | Done |
+| Clickable quality checklist | High - closes the feedback loop | Low | P1 | Done |
+| Command palette Ctrl+K | Medium - expert speed | Medium | P2 | Done |
+| Search counter and cycling | Medium - less scanning | Low | P2 | Done |
 
 ## KPIs and evidence
 

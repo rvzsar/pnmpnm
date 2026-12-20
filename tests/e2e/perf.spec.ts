@@ -225,3 +225,26 @@ test('shows progress while importing a large diagram', async ({ page }) => {
   await expect(progress).toContainText('Разбор XML');
   await expect(progress).toHaveCount(0, { timeout: 30000 });
 });
+
+test('opens a diagram dropped onto the canvas', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.djs-palette')).toBeVisible();
+  await page.evaluate((text) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'dropped.bpmn', { type: 'application/xml' }));
+    document
+      .querySelector('.canvas-wrap')!
+      .dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }));
+  }, buildLargeDiagram(2));
+  await expect(page.locator('.statusbar')).toContainText('dropped.bpmn');
+});
+
+test('reopens a recent diagram from the welcome screen', async ({ page }) => {
+  await writeAutosave(page, buildLargeDiagram(10), 'recent.bpmn');
+  await page.reload();
+  await page.getByRole('button', { name: 'Создать' }).click();
+  const recent = page.locator('.recent-item', { hasText: 'recent.bpmn' });
+  await expect(recent).toBeVisible();
+  await recent.click();
+  await expect(page.locator('.statusbar')).toContainText('recent.bpmn');
+});

@@ -332,3 +332,18 @@ test('filters the palette and reveals advanced properties on demand', async ({ p
   await advanced.click();
   await expect(assignee).toBeVisible();
 });
+
+test('runs commands from the Ctrl+K palette', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Начать с нуля' }).click();
+
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Команды редактора' });
+  await expect(dialog).toBeVisible();
+
+  const search = page.getByRole('textbox', { name: 'Поиск команд' });
+  await search.fill('Сменить тему');
+  await search.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});

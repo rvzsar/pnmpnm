@@ -5,6 +5,7 @@
   import PropertiesPanel from './components/PropertiesPanel.svelte';
   import StatusBar from './components/StatusBar.svelte';
   import Toolbar from './components/Toolbar.svelte';
+  import CommandPalette from './components/CommandPalette.svelte';
   import { editor } from './lib/editor/controller.svelte';
 
   let helpOpen = $state(false);
@@ -45,7 +46,10 @@
 
       if (!mod) return;
       const key = event.key.toLowerCase();
-      if (key === 'f') {
+      if (key === 'k') {
+        event.preventDefault();
+        editor.toggleCommands();
+      } else if (key === 'f') {
         event.preventDefault();
         editor.openSearch();
       } else if (key === 's') {
@@ -83,3 +87,4 @@
 </div>
 
 <HelpPanel bind:open={helpOpen} />
+<CommandPalette />

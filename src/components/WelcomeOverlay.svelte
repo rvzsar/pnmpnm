@@ -2,10 +2,31 @@
   import { TEMPLATES } from '../lib/bpmn/templates';
   import { editor } from '../lib/editor/controller.svelte';
   import { focusTrap } from '../lib/ui/focusTrap';
+
+  let dropping = $state(false);
+
+  function onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    dropping = false;
+    const file = event.dataTransfer?.files[0];
+    if (file) void editor.openDroppedFile(file);
+  }
 </script>
 
 {#if editor.welcomeVisible}
-  <div class="welcome">
+  <div
+    class="welcome"
+    class:dropping
+    role="region"
+    aria-label="Начальный экран"
+    ondragover={(event) => {
+      event.preventDefault();
+      dropping = true;
+    }}
+    ondragleave={() => (dropping = false)}
+    ondrop={onDrop}
+  >
     <div
       class="welcome-card"
       role="dialog"
@@ -15,6 +36,18 @@
     >
       <h2 id="welcome-title">С чего начать?</h2>
       <p>Соберите первый процесс из готового примера или откройте свою схему.</p>
+
+      {#if editor.recent.length}
+        <div class="recent">
+          <h3>Недавние схемы</h3>
+          {#each editor.recent as document (document.name)}
+            <button class="recent-item" onclick={() => void editor.openRecent(document.name)}>
+              <strong>{document.name}</strong>
+              <span>{new Date(document.updatedAt).toLocaleString('ru-RU')}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
 
       <div class="options">
         {#each TEMPLATES as template}
@@ -44,6 +77,48 @@
     place-items: center;
     padding: 24px;
     background: var(--overlay);
+  }
+
+  .welcome.dropping {
+    outline: 3px dashed var(--accent);
+    outline-offset: -12px;
+  }
+
+  .recent {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+
+  .recent h3 {
+    margin: 0 0 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .recent-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .recent-item:hover {
+    border-color: var(--accent);
+  }
+
+  .recent-item span {
+    color: var(--muted);
+    font-size: 11px;
   }
 
   .welcome-card {
