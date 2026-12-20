@@ -109,6 +109,7 @@ class EditorController {
   #autosaveQueue: Promise<void> = Promise.resolve();
   #paletteButton: HTMLButtonElement | null = null;
   #paletteSearch: HTMLInputElement | null = null;
+  #quickAddOverlay: string | null = null;
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
@@ -178,6 +179,9 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  canvasMenuOpen = $state(false);
+  canvasMenuQuery = $state('');
+  canvasMenuIndex = $state(0);
   renaming = $state(false);
   renameValue = $state('');
   inspectorOpen = $state(false);
@@ -249,6 +253,7 @@ class EditorController {
     this.#paletteButton = null;
     this.#paletteSearch?.remove();
     this.#paletteSearch = null;
+    this.#removeQuickAdd();
     this.#popupObserver?.disconnect();
     this.#popupObserver = null;
     this.#modeler?.destroy();
@@ -465,6 +470,7 @@ class EditorController {
     }
     this.#readOnlyOptOut = true;
     this.readOnly = false;
+    this.#updateQuickAdd(this.#selected);
   }
 
   async #leaveOverview(): Promise<void> {
@@ -506,7 +512,45 @@ class EditorController {
     getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
   }
 
-  quickAppendTask(): void {
+  #removeQuickAdd(): void {
+    if (this.#quickAddOverlay && this.#modeler) {
+      getService<any>(this.#modeler, 'overlays').remove(this.#quickAddOverlay);
+      this.#quickAddOverlay = null;
+    }
+  }
+
+  #updateQuickAdd(element: BpmnElement | null): void {
+    this.#removeQuickAdd();
+    if (
+      !element ||
+      !this.#modeler ||
+      this.readOnly ||
+      this.simulationActive ||
+      this.overviewMode ||
+      element.type === 'bpmn:EndEvent'
+    ) {
+      return;
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quick-add';
+    button.title = 'Следующий шаг (Tab)';
+    button.setAttribute('aria-label', 'Добавить следующий шаг');
+    button.textContent = '+';
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.quickAppendTask();
+    });
+
+    this.#quickAddOverlay = getService<any>(this.#modeler, 'overlays').add(element, {
+      position: { right: -18, bottom: -16 },
+      html: button,
+      show: { minZoom: 0.4 }
+    });
+  }
+
+  #appendShape(type: string): void {
     const source = this.#selected as (BpmnElement & {
       x?: number;
       y?: number;
@@ -523,8 +567,8 @@ class EditorController {
       const selection = getService<any>(this.#modeler, 'selection');
       const directEditing = getService<any>(this.#modeler, 'directEditing');
 
-      const shape = elementFactory.createShape({ type: 'bpmn:Task' });
-      shape.businessObject.name = this.#suggestName('bpmn:Task');
+      const shape = elementFactory.createShape({ type });
+      shape.businessObject.name = this.#suggestName(type);
 
       const created = modeling.appendShape(source, shape, {
         x: (source.x ?? 0) + (source.width ?? 0) + 80,
@@ -536,8 +580,22 @@ class EditorController {
         directEditing.activate(created);
       }
     } catch {
-      // Some elements cannot have an appended task; keep the shortcut silent.
+      // Some elements cannot accept an appended shape; keep the shortcut silent.
     }
+  }
+
+  quickAppendTask(): void {
+    this.#appendShape('bpmn:Task');
+  }
+
+  appendGateway(): void {
+    this.#appendShape('bpmn:ExclusiveGateway');
+  }
+
+  deleteSelected(): void {
+    const element = this.#selected;
+    if (!element || this.simulationActive || this.readOnly || !this.#modeler) return;
+    this.#modeling().removeElements([element]);
   }
 
   setGatewayType(kind: string): void {
@@ -726,6 +784,23 @@ class EditorController {
     }
   }
 
+  toggleCanvasMenu(): void {
+    this.canvasMenuOpen = !this.canvasMenuOpen;
+    if (this.canvasMenuOpen) {
+      this.canvasMenuQuery = '';
+      this.canvasMenuIndex = 0;
+    }
+  }
+
+  closeCanvasMenu(): void {
+    this.canvasMenuOpen = false;
+  }
+
+  moveCanvasMenu(delta: number, count: number): void {
+    if (!count) return;
+    this.canvasMenuIndex = (this.canvasMenuIndex + delta + count) % count;
+  }
+
   toggleInspector(): void {
     this.inspectorOpen = !this.inspectorOpen;
     this.inspectorPinned = this.inspectorOpen;
@@ -898,6 +973,7 @@ class EditorController {
       this.selection = element ? this.#snapshot(element) : null;
       if (!element) this.quality = checkQuality(this.#lastElements);
       if (!this.inspectorPinned) this.inspectorOpen = Boolean(element);
+      this.#updateQuickAdd(element);
     });
 
     eventBus.on(
@@ -944,6 +1020,7 @@ class EditorController {
 
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
       this.simulationActive = event.active;
+      this.#updateQuickAdd(this.#selected);
     });
 
     eventBus.on('popupMenu.opened', () => this.#localizePopup());
@@ -973,6 +1050,7 @@ class EditorController {
     const previousOptOut = this.#readOnlyOptOut;
     this.readOnly = false;
     this.#readOnlyOptOut = false;
+    this.#removeQuickAdd();
     if (!this.inspectorPinned) this.inspectorOpen = false;
     try {
       await this.#openXml(xml);
@@ -1049,6 +1127,7 @@ class EditorController {
   }
 
   #enterOverview(xml: string, graph: SerializedDefinitions, overview: OverviewData): void {
+    this.#removeQuickAdd();
     this.#overviewGraph = graph;
     this.#overviewXml = xml;
     this.#overviewNodes = new Map(

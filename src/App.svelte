@@ -7,6 +7,7 @@
   import Toolbar from './components/Toolbar.svelte';
   import CommandPalette from './components/CommandPalette.svelte';
   import SnapshotHistory from './components/SnapshotHistory.svelte';
+  import CanvasMenu from './components/CanvasMenu.svelte';
   import { editor } from './lib/editor/controller.svelte';
 
   let helpOpen = $state(false);
@@ -27,8 +28,24 @@
         target?.isContentEditable ||
         (target ? ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) : false);
 
+      if (event.key === 'Escape' && editor.canvasMenuOpen) {
+        editor.closeCanvasMenu();
+        return;
+      }
+
       if (event.key === 'Escape' && editor.inspectorOpen && !editor.searchOpen) {
         editor.toggleInspector();
+        return;
+      }
+
+      if (
+        event.key === '/' &&
+        !mod &&
+        !editable &&
+        (target === document.body || target?.closest('.djs-container'))
+      ) {
+        event.preventDefault();
+        editor.toggleCanvasMenu();
         return;
       }
 
@@ -96,3 +113,4 @@
 <HelpPanel bind:open={helpOpen} />
 <CommandPalette />
 <SnapshotHistory />
+<CanvasMenu />

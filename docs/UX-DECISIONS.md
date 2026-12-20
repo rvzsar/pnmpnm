@@ -40,6 +40,7 @@ Working assumption: every state the user can see must be explainable, and every 
 | Subprocess breadcrumbs | Medium - wayfinding | Low | P2 | Done |
 | Autosave version history | Medium - data trust | Medium | P2 | Done |
 | Rename and delete local diagrams | High - user control over local-first data | Medium | P2 | Done |
+| Slash menu + visible quick-add | High - discoverability and keyboard speed | Medium | P1 | Done |
 
 ## KPIs and evidence
 

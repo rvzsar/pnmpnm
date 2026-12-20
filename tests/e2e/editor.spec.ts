@@ -361,3 +361,33 @@ test('expands the inspector only when an element is selected', async ({ page }) 
   await page.locator('.djs-container').click({ position: { x: 700, y: 500 }, force: true });
   await expect(rail).toBeVisible();
 });
+
+test('adds the next step with the visible quick-add control', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  const before = await page.locator('.djs-element').count();
+
+  await page.locator('[data-element-id="Task_1"]').click();
+  const plus = page.getByRole('button', { name: 'Добавить следующий шаг' });
+  await expect(plus).toBeVisible();
+  await plus.click();
+
+  // A shape and its incoming flow are added.
+  await expect(page.locator('.djs-element')).toHaveCount(before + 2);
+});
+
+test('runs canvas actions from the slash menu', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Task_1"]').click();
+  const before = await page.locator('.djs-element').count();
+
+  await page.keyboard.press('/');
+  const menu = page.getByRole('dialog', { name: 'Действия на холсте' });
+  await expect(menu).toBeVisible();
+  await page.getByRole('textbox', { name: 'Поиск действий на холсте' }).fill('Шлюз');
+  await page.getByRole('option', { name: /Шлюз после шага/ }).click();
+
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
+});
