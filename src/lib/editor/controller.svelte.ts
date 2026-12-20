@@ -124,6 +124,7 @@ class EditorController {
   #lastAutosavedVersion = -1;
   #overviewGraph: SerializedDefinitions | null = null;
   #overviewXml = '';
+  #overviewQuality: QualityCheck[] = [];
   #overviewNodes = new Map<string, SerializedNode>();
   #overviewControls: {
     zoomIn: () => void;
@@ -673,6 +674,13 @@ class EditorController {
     }
   }
 
+  clearOverviewSelection(): void {
+    if (!this.overviewMode) return;
+    this.selection = null;
+    this.quality = this.#overviewQuality;
+    if (!this.inspectorPinned) this.inspectorOpen = false;
+  }
+
   toggleInspector(): void {
     this.inspectorOpen = !this.inspectorOpen;
     this.inspectorPinned = this.inspectorOpen;
@@ -1008,7 +1016,8 @@ class EditorController {
     this.readOnly = true;
     this.#readOnlyOptOut = false;
     this.elementCount = overview.entries.length;
-    this.quality = checkQuality(overview.quality as never[]);
+    this.#overviewQuality = checkQuality(overview.quality as never[]);
+    this.quality = this.#overviewQuality;
     this.diagramVersion += 1;
     const entries = new Map(
       overview.entries.map((entry) => [

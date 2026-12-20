@@ -54,6 +54,7 @@
       class="sheet-toggle"
       onclick={() => editor.toggleInspector()}
       aria-label="Свернуть свойства"
+      title="Свернуть свойства"
     >
       ▾
     </button>
@@ -272,7 +273,8 @@
   }
 
   .sheet-toggle {
-    display: none;
+    display: inline-grid;
+    place-items: center;
     width: 28px;
     height: 24px;
     padding: 0;

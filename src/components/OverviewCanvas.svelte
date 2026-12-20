@@ -335,6 +335,7 @@
     if (moved) return;
     const id = hitTest(toDiagram(event));
     if (id) editor.selectOverviewElement(id);
+    else editor.clearOverviewSelection();
   }
 
   function onWheel(event: WheelEvent): void {
