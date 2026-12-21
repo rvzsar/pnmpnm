@@ -364,14 +364,11 @@ test('expands the inspector only when an element is selected', async ({ page }) 
   await expect(task).toBeVisible();
   await task.click();
   await expect(page.locator('.panel input[type="text"]').first()).toBeVisible();
-  console.log('INSPECT 1');
 
   await page.getByRole('button', { name: 'Свернуть свойства' }).click();
   await expect(rail).toBeVisible();
-  console.log('INSPECT 2');
   await page.locator('[data-element-id="Task_2"]').click();
   await expect(page.locator('.panel input[type="text"]').first()).toBeVisible();
-  console.log('INSPECT 3');
 
   await page.locator('.djs-container').click({ position: { x: 700, y: 500 }, force: true });
   await expect(rail).toBeVisible();
