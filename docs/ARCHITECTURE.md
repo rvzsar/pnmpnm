@@ -29,6 +29,8 @@ src/
       types.ts                  structural BPMN types
     editor/
       controller.svelte.ts      singleton state + commands (the only owner of the modeler)
+      canvasOverlays.ts         quick-add chips and quality badges on the canvas
+      importer.ts               worker parse -> overview decision -> SVG import pipeline
     files/
       fileAccess.ts             File System Access API + fallbacks, downloads
       imageExport.ts            SVG cleaning, size parsing, SVG → PNG rasterization

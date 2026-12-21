@@ -12,8 +12,9 @@ import {
 } from '../bpmn/importDefinitions';
 import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
-import { buildOverview } from '../overview/build';
 import { suggestNextSteps, type NextStep } from '../bpmn/nextSteps';
+import { CanvasOverlays } from './canvasOverlays';
+import { LARGE_DIAGRAM_LIMIT, openXml } from './importer';
 import { updateBreadcrumbs } from '../bpmn/rootStack';
 import type { OverviewData } from '../overview/types';
 import { overviewToSvg } from '../overview/exportSvg';
@@ -111,10 +112,8 @@ class EditorController {
   #autosaveQueue: Promise<void> = Promise.resolve();
   #paletteButton: HTMLButtonElement | null = null;
   #paletteSearch: HTMLInputElement | null = null;
-  #quickAddOverlay: string | null = null;
   #coachTimer: ReturnType<typeof setTimeout> | null = null;
-  #qualityOverlays = new Map<string, string>();
-  #qualityBadgeKey = '';
+  #overlays: CanvasOverlays | null = null;
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
@@ -209,6 +208,11 @@ class EditorController {
       const { createModeler } = await import('../bpmn/modeler');
       const modeler = createModeler(container);
       this.#modeler = modeler;
+      this.#overlays = new CanvasOverlays(modeler, {
+        quickAppend: () => this.quickAppendTask(),
+        nextStep: (action) => this.runNextStep(action),
+        focusIssue: (id) => this.focusQualityIssue(id)
+      });
       this.#wire(modeler);
       this.#initPalette(container);
 
@@ -259,8 +263,7 @@ class EditorController {
     this.#paletteButton = null;
     this.#paletteSearch?.remove();
     this.#paletteSearch = null;
-    this.#removeQuickAdd();
-    this.#clearQualityBadges();
+    this.#overlays?.clear();
     this.#popupObserver?.disconnect();
     this.#popupObserver = null;
     this.#modeler?.destroy();
@@ -477,7 +480,7 @@ class EditorController {
     }
     this.#readOnlyOptOut = true;
     this.readOnly = false;
-    this.#updateQuickAdd(this.#selected);
+    this.#syncQuickAdd();
   }
 
   async #leaveOverview(): Promise<void> {
@@ -519,105 +522,16 @@ class EditorController {
     getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
   }
 
-  #clearQualityBadges(): void {
-    if (!this.#modeler) {
-      this.#qualityOverlays.clear();
-      this.#qualityBadgeKey = '';
-      return;
-    }
-    const overlays = getService<any>(this.#modeler, 'overlays');
-    for (const overlay of this.#qualityOverlays.values()) overlays.remove(overlay);
-    this.#qualityOverlays.clear();
-    this.#qualityBadgeKey = '';
+  #syncQuickAdd(element: BpmnElement | null = this.#selected): void {
+    this.#overlays?.syncQuickAdd(
+      element,
+      this.selection,
+      !this.readOnly && !this.simulationActive && !this.overviewMode
+    );
   }
 
-  #syncQualityBadges(): void {
-    if (!this.#modeler || this.overviewMode) return;
-    const ids = new Set<string>();
-    for (const check of this.quality) {
-      if (check.ok) continue;
-      if (check.elementIds) for (const id of check.elementIds) ids.add(id);
-      else if (check.elementId) ids.add(check.elementId);
-    }
-    const key = [...ids].sort().join(',');
-    if (key === this.#qualityBadgeKey) return;
-
-    this.#clearQualityBadges();
-    const registry = getService<any>(this.#modeler, 'elementRegistry');
-    const overlays = getService<any>(this.#modeler, 'overlays');
-    for (const id of ids) {
-      const element = registry.get(id);
-      if (!element) continue;
-      const badge = document.createElement('button');
-      badge.type = 'button';
-      badge.className = 'quality-badge';
-      badge.textContent = '!';
-      badge.title = 'Проблема в схеме — нажмите, чтобы исправить';
-      badge.setAttribute('aria-label', 'Перейти к проблеме в схеме');
-      badge.addEventListener('click', (event) => {
-        event.stopPropagation();
-        this.focusQualityIssue(id);
-      });
-      this.#qualityOverlays.set(id, overlays.add(element, { position: { top: -10, right: -10 }, html: badge }));
-    }
-    this.#qualityBadgeKey = key;
-  }
-
-  #removeQuickAdd(): void {
-    if (this.#quickAddOverlay && this.#modeler) {
-      getService<any>(this.#modeler, 'overlays').remove(this.#quickAddOverlay);
-      this.#quickAddOverlay = null;
-    }
-  }
-
-  #updateQuickAdd(element: BpmnElement | null): void {
-    this.#removeQuickAdd();
-    if (
-      !element ||
-      !this.#modeler ||
-      this.readOnly ||
-      this.simulationActive ||
-      this.overviewMode ||
-      element.type === 'bpmn:EndEvent'
-    ) {
-      return;
-    }
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'next-steps';
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'quick-add';
-    button.title = 'Следующий шаг (Tab)';
-    button.setAttribute('aria-label', 'Добавить следующий шаг');
-    button.textContent = '+';
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.quickAppendTask();
-    });
-    wrapper.appendChild(button);
-
-    for (const step of suggestNextSteps(this.selection)) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'next-step-chip';
-      chip.dataset.action = step.action;
-      chip.setAttribute('aria-label', `Добавить: ${step.label}`);
-      chip.textContent = step.label;
-      chip.addEventListener('click', (event) => {
-        event.stopPropagation();
-        this.runNextStep(step.action);
-      });
-      wrapper.appendChild(chip);
-    }
-
-    this.#quickAddOverlay = getService<any>(this.#modeler, 'overlays').add(element, {
-      // Keep the chip row above the element: the context pad sits below/right.
-      position: { left: 0, top: -48 },
-      html: wrapper,
-      show: { minZoom: 0.4 }
-    });
+  #syncQuality(): void {
+    this.#overlays?.syncQuality(this.quality, !this.overviewMode);
   }
 
   #appendShape(type: string): void {
@@ -1097,10 +1011,10 @@ class EditorController {
       this.selection = element ? this.#snapshot(element) : null;
       if (!element) {
         this.quality = checkQuality(this.#lastElements);
-        this.#syncQualityBadges();
+        this.#syncQuality();
       }
       if (!this.inspectorPinned) this.inspectorOpen = Boolean(element);
-      this.#updateQuickAdd(element);
+      this.#syncQuickAdd(element);
       if (element?.type.endsWith('Gateway')) {
         this.#showCoach('gateway', 'Развилка (шлюз): выберите тип, затем подпишите ветки «Да/Нет».');
       }
@@ -1150,7 +1064,7 @@ class EditorController {
 
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
       this.simulationActive = event.active;
-      this.#updateQuickAdd(this.#selected);
+      this.#syncQuickAdd();
     });
 
     eventBus.on('popupMenu.opened', () => this.#localizePopup());
@@ -1180,8 +1094,7 @@ class EditorController {
     const previousOptOut = this.#readOnlyOptOut;
     this.readOnly = false;
     this.#readOnlyOptOut = false;
-    this.#removeQuickAdd();
-    this.#clearQualityBadges();
+    this.#overlays?.clear();
     if (!this.inspectorPinned) this.inspectorOpen = false;
     try {
       await this.#openXml(xml);
@@ -1226,40 +1139,22 @@ class EditorController {
   }
 
   async #openXml(xml: string): Promise<void> {
-    const showProgress = xml.length > 100_000;
-    if (showProgress) {
-      this.importProgress = { stage: 'Разбор XML', percent: 10 };
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    }
-    try {
-      const parsed = await this.#parseXML(xml);
-      if (parsed) {
-        if (showProgress) {
-          this.importProgress = { stage: 'Построение вида', percent: 55 };
-          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        }
-        const overview = buildOverview(parsed);
-        if (overview.size > LARGE_DIAGRAM_LIMIT) {
-          this.#enterOverview(xml, parsed, overview);
-          return;
-        }
-        try {
-          await this.#importGraph(parsed);
-          return;
-        } catch (error) {
-          // A hydrated graph is an optimization; never lose the file because of it.
-          console.warn('Worker import failed, retrying on the main thread.', error);
-        }
-      }
-      await this.#modeler!.importXML(xml);
-    } finally {
-      if (showProgress) this.importProgress = null;
-    }
+    await openXml(xml, {
+      parse: (value) => this.#parseXML(value),
+      importGraph: (graph) => this.#importGraph(graph),
+      importXML: async (value) => {
+        await this.#modeler!.importXML(value);
+      },
+      enterOverview: (graph, overview) => this.#enterOverview(xml, graph, overview),
+      setProgress: (progress) => {
+        this.importProgress = progress;
+      },
+      nextFrame: () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    });
   }
 
   #enterOverview(xml: string, graph: SerializedDefinitions, overview: OverviewData): void {
-    this.#removeQuickAdd();
-    this.#clearQualityBadges();
+    this.#overlays?.clear();
     this.#overviewGraph = graph;
     this.#overviewXml = xml;
     this.#overviewNodes = new Map(
@@ -1390,7 +1285,7 @@ class EditorController {
     // The checklist is only rendered without a selection; skip the graph walk on edits.
     if (!this.#selected) {
       this.quality = checkQuality(all);
-      this.#syncQualityBadges();
+      this.#syncQuality();
     }
     this.#decorateElementClasses(all);
     this.diagramVersion += 1;
@@ -1792,7 +1687,6 @@ function writeInspectorPreference(pinned: boolean): void {
   }
 }
 
-const LARGE_DIAGRAM_LIMIT = 5000;
 
 const ELEMENT_KIND_CLASSES = [
   'bpmn-kind-task',
