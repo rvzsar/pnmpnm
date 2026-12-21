@@ -615,7 +615,8 @@ class EditorController {
     }
 
     this.#quickAddOverlay = getService<any>(this.#modeler, 'overlays').add(element, {
-      position: { right: -18, top: -12 },
+      // Keep the chip row above the element: the context pad sits below/right.
+      position: { left: 0, top: -48 },
       html: wrapper,
       show: { minZoom: 0.4 }
     });

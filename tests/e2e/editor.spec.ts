@@ -439,6 +439,11 @@ test('suggests BPMN next steps near the selected element', async ({ page }) => {
 
   const chip = page.getByRole('button', { name: 'Добавить: Развилка' });
   await expect(chip).toBeVisible();
+
+  const chipsBox = await page.locator('.next-steps').boundingBox();
+  const padBox = await page.locator('.djs-context-pad').boundingBox();
+  expect(chipsBox && padBox && chipsBox.y + chipsBox.height <= padBox.y).toBe(true);
+
   await chip.click();
   await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
 });
