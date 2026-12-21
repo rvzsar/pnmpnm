@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function ensureInspectorCollapsed(page: Page): Promise<void> {
+  const collapse = page.getByRole('button', { name: 'Свернуть свойства' });
+  if (await collapse.count()) await collapse.click();
+}
 
 test('boots the editor and shows the canvas', async ({ page }) => {
   await page.goto('/');
@@ -41,6 +46,7 @@ test('onboards from a template with a simple palette and a quality checklist', a
   await page.locator('.palette-mode-toggle').click();
   await expect(page.locator('.djs-palette .entry[data-action="create.data-object"]')).toBeVisible();
 
+  await ensureInspectorCollapsed(page);
   await page.getByRole('button', { name: 'Развернуть свойства' }).click();
   await expect(page.getByText('Качество схемы')).toBeVisible();
   await expect(page.locator('.checks li.ok')).toHaveCount(4);
@@ -346,6 +352,7 @@ test('runs commands from the Ctrl+K palette', async ({ page }) => {
 test('expands the inspector only when an element is selected', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await ensureInspectorCollapsed(page);
   await expect(page.getByRole('button', { name: 'Развернуть свойства' })).toBeVisible();
   await expect(page.locator('.panel input[type="text"]')).toHaveCount(0);
 
