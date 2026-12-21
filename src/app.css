@@ -199,6 +199,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 
 .next-steps {
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -210,6 +211,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 
 .next-step-chip {
+  pointer-events: auto;
   padding: 3px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -226,6 +228,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 }
 
 .quick-add {
+  pointer-events: auto;
   display: grid;
   place-items: center;
   width: 22px;
