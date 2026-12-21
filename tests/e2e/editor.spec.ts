@@ -48,6 +48,9 @@ test('onboards from a template with a simple palette and a quality checklist', a
 
   await ensureInspectorCollapsed(page);
   await page.getByRole('button', { name: 'Развернуть свойства' }).click();
+  if (await page.locator('.panel input[type="text"]').count()) {
+    await page.locator('.djs-container').click({ position: { x: 1000, y: 650 }, force: true });
+  }
   await expect(page.getByText('Качество схемы')).toBeVisible();
   await expect(page.locator('.checks li.ok')).toHaveCount(4);
 });
@@ -357,7 +360,9 @@ test('expands the inspector only when an element is selected', async ({ page }) 
   await expect(page.locator('.panel input[type="text"]')).toHaveCount(0);
 
   const rail = page.getByRole('button', { name: 'Развернуть свойства' });
-  await page.locator('[data-element-id="Task_1"]').click();
+  const task = page.locator('[data-element-id="Task_1"]');
+  await expect(task).toBeVisible();
+  await task.click();
   await expect(page.locator('.panel input[type="text"]').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Свернуть свойства' }).click();
