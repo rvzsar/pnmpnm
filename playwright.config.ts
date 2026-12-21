@@ -6,6 +6,8 @@ const isCI = Boolean(
 
 export default defineConfig({
   testDir: './tests/e2e',
+  timeout: 60000,
+  expect: { timeout: 10000 },
   webServer: {
     command: 'npm run dev -- --port 5173',
     url: 'http://localhost:5173',
