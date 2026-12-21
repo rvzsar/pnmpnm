@@ -41,6 +41,10 @@ Working assumption: every state the user can see must be explainable, and every 
 | Autosave version history | Medium - data trust | Medium | P2 | Done |
 | Rename and delete local diagrams | High - user control over local-first data | Medium | P2 | Done |
 | Slash menu + visible quick-add | High - discoverability and keyboard speed | Medium | P1 | Done |
+| Quality badges on canvas | High - closes the loop without opening the inspector | Medium | P2 | Done |
+| Labelled version timeline | Medium - data trust | Low | P2 | Done |
+| Template previews | Medium - choice architecture | Low | P3 | Done |
+| Contextual one-time coach marks | Medium - replaces a generic tour | Medium | P3 | Done |
 
 ## KPIs and evidence
 

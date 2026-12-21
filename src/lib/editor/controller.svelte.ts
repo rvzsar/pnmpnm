@@ -22,6 +22,7 @@ import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
 import { baseName, ensureExtension } from '../files/fileName';
+import { describeHistory } from '../storage/historyLabels';
 import {
   clearDocument,
   deleteDocument,
@@ -110,6 +111,9 @@ class EditorController {
   #paletteButton: HTMLButtonElement | null = null;
   #paletteSearch: HTMLInputElement | null = null;
   #quickAddOverlay: string | null = null;
+  #coachTimer: ReturnType<typeof setTimeout> | null = null;
+  #qualityOverlays = new Map<string, string>();
+  #qualityBadgeKey = '';
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
@@ -179,6 +183,7 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  coach = $state<{ id: string; text: string } | null>(null);
   canvasMenuOpen = $state(false);
   canvasMenuQuery = $state('');
   canvasMenuIndex = $state(0);
@@ -188,6 +193,7 @@ class EditorController {
   inspectorPinned = $state(readInspectorPreference());
   historyOpen = $state(false);
   snapshots = $state<StoredSnapshot[]>([]);
+  historyLabels = $state<string[]>([]);
   recoveryVisible = $state(false);
   recoveryAt = $state<number | null>(null);
   #readOnlyOptOut = false;
@@ -243,6 +249,7 @@ class EditorController {
   }
 
   destroy(): void {
+    if (this.#coachTimer) clearTimeout(this.#coachTimer);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     if (this.#idleAutosave !== null) cancelIdleCallback(this.#idleAutosave);
     if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
@@ -254,6 +261,7 @@ class EditorController {
     this.#paletteSearch?.remove();
     this.#paletteSearch = null;
     this.#removeQuickAdd();
+    this.#clearQualityBadges();
     this.#popupObserver?.disconnect();
     this.#popupObserver = null;
     this.#modeler?.destroy();
@@ -512,6 +520,50 @@ class EditorController {
     getService<{ toggleMode: (active?: boolean) => void }>(this.#modeler, 'toggleMode').toggleMode();
   }
 
+  #clearQualityBadges(): void {
+    if (!this.#modeler) {
+      this.#qualityOverlays.clear();
+      this.#qualityBadgeKey = '';
+      return;
+    }
+    const overlays = getService<any>(this.#modeler, 'overlays');
+    for (const overlay of this.#qualityOverlays.values()) overlays.remove(overlay);
+    this.#qualityOverlays.clear();
+    this.#qualityBadgeKey = '';
+  }
+
+  #syncQualityBadges(): void {
+    if (!this.#modeler || this.overviewMode) return;
+    const ids = new Set<string>();
+    for (const check of this.quality) {
+      if (check.ok) continue;
+      if (check.elementIds) for (const id of check.elementIds) ids.add(id);
+      else if (check.elementId) ids.add(check.elementId);
+    }
+    const key = [...ids].sort().join(',');
+    if (key === this.#qualityBadgeKey) return;
+
+    this.#clearQualityBadges();
+    const registry = getService<any>(this.#modeler, 'elementRegistry');
+    const overlays = getService<any>(this.#modeler, 'overlays');
+    for (const id of ids) {
+      const element = registry.get(id);
+      if (!element) continue;
+      const badge = document.createElement('button');
+      badge.type = 'button';
+      badge.className = 'quality-badge';
+      badge.textContent = '!';
+      badge.title = 'Проблема в схеме — нажмите, чтобы исправить';
+      badge.setAttribute('aria-label', 'Перейти к проблеме в схеме');
+      badge.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.focusQualityIssue(id);
+      });
+      this.#qualityOverlays.set(id, overlays.add(element, { position: { top: -10, right: -10 }, html: badge }));
+    }
+    this.#qualityBadgeKey = key;
+  }
+
   #removeQuickAdd(): void {
     if (this.#quickAddOverlay && this.#modeler) {
       getService<any>(this.#modeler, 'overlays').remove(this.#quickAddOverlay);
@@ -710,6 +762,7 @@ class EditorController {
   async openHistory(): Promise<void> {
     try {
       this.snapshots = await loadSnapshots();
+      this.historyLabels = describeHistory(this.snapshots);
       this.historyOpen = true;
     } catch (error) {
       this.error = message(error);
@@ -781,6 +834,26 @@ class EditorController {
       this.error = null;
     } catch (error) {
       this.error = message(error);
+    }
+  }
+
+  #showCoach(id: string, text: string): void {
+    if (readCoachSeen(id)) return;
+    this.coach = { id, text };
+    if (this.#coachTimer) clearTimeout(this.#coachTimer);
+    this.#coachTimer = setTimeout(() => {
+      this.#coachTimer = null;
+      this.dismissCoach();
+    }, 9000);
+  }
+
+  dismissCoach(): void {
+    if (!this.coach) return;
+    writeCoachSeen(this.coach.id);
+    this.coach = null;
+    if (this.#coachTimer) {
+      clearTimeout(this.#coachTimer);
+      this.#coachTimer = null;
     }
   }
 
@@ -971,9 +1044,15 @@ class EditorController {
       const element = event.newSelection[0] ?? null;
       this.#selected = element;
       this.selection = element ? this.#snapshot(element) : null;
-      if (!element) this.quality = checkQuality(this.#lastElements);
+      if (!element) {
+        this.quality = checkQuality(this.#lastElements);
+        this.#syncQualityBadges();
+      }
       if (!this.inspectorPinned) this.inspectorOpen = Boolean(element);
       this.#updateQuickAdd(element);
+      if (element?.type.endsWith('Gateway')) {
+        this.#showCoach('gateway', 'Развилка (шлюз): выберите тип, затем подпишите ветки «Да/Нет».');
+      }
     });
 
     eventBus.on(
@@ -1016,6 +1095,9 @@ class EditorController {
       this.#syncRootStack(event.element);
       this.rootIsNested = this.#rootStack.length > 1;
       this.rootName = event.element?.businessObject?.name ?? '';
+      if (this.#rootStack.length > 1) {
+        this.#showCoach('subprocess', 'Вы внутри подпроцесса. Хлебные крошки сверху вернут на предыдущий уровень.');
+      }
     });
 
     eventBus.on('tokenSimulation.toggleMode', (event: { active: boolean }) => {
@@ -1051,6 +1133,7 @@ class EditorController {
     this.readOnly = false;
     this.#readOnlyOptOut = false;
     this.#removeQuickAdd();
+    this.#clearQualityBadges();
     if (!this.inspectorPinned) this.inspectorOpen = false;
     try {
       await this.#openXml(xml);
@@ -1128,6 +1211,7 @@ class EditorController {
 
   #enterOverview(xml: string, graph: SerializedDefinitions, overview: OverviewData): void {
     this.#removeQuickAdd();
+    this.#clearQualityBadges();
     this.#overviewGraph = graph;
     this.#overviewXml = xml;
     this.#overviewNodes = new Map(
@@ -1256,7 +1340,10 @@ class EditorController {
     for (const element of all) if (element.parent) count += 1;
     this.elementCount = count;
     // The checklist is only rendered without a selection; skip the graph walk on edits.
-    if (!this.#selected) this.quality = checkQuality(all);
+    if (!this.#selected) {
+      this.quality = checkQuality(all);
+      this.#syncQualityBadges();
+    }
     this.#decorateElementClasses(all);
     this.diagramVersion += 1;
     // Element events keep the map current even while the panel is closed.
@@ -1620,6 +1707,23 @@ function writeTourSeen(): void {
     localStorage.setItem('bpm.tour.seen', 'true');
   } catch {
     // ignore
+  }
+}
+
+function readCoachSeen(id: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(`bpm.coach.${id}`) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeCoachSeen(id: string): void {
+  try {
+    localStorage.setItem(`bpm.coach.${id}`, 'true');
+  } catch {
+    // localStorage may be unavailable; the tip simply repeats next session.
   }
 }
 

@@ -65,6 +65,7 @@
       <div class="options">
         {#each TEMPLATES as template}
           <button class="option" onclick={() => void editor.loadTemplate(template.id)}>
+            <span class="template-preview">{@html template.preview}</span>
             <strong>{template.title}</strong>
             <span>{template.description}</span>
           </button>
@@ -179,6 +180,14 @@
   .options {
     display: grid;
     gap: 8px;
+  }
+
+  .template-preview {
+    display: block;
+    width: 96px;
+    height: 48px;
+    margin-bottom: 8px;
+    color: var(--accent);
   }
 
   .option {

@@ -18,11 +18,14 @@
       </div>
       {#if editor.snapshots.length}
         <ul>
-          {#each editor.snapshots as snapshot (snapshot.key)}
+          {#each editor.snapshots as snapshot, index (snapshot.key)}
             <li>
               <button onclick={() => void editor.restoreSnapshot(snapshot.key)}>
                 <strong>{snapshot.name}</strong>
-                <span>{new Date(snapshot.updatedAt).toLocaleString('ru-RU')}</span>
+                <span>
+                  <span>{new Date(snapshot.updatedAt).toLocaleString('ru-RU')}</span>
+                  <small>{editor.historyLabels[index] ?? ''}</small>
+                </span>
               </button>
             </li>
           {/each}
@@ -110,8 +113,15 @@
   }
 
   li button span {
+    display: grid;
+    gap: 2px;
     color: var(--muted);
     font-size: 11.5px;
+  }
+
+  li button small {
+    color: var(--accent);
+    font-size: 10.5px;
   }
 
   .empty {

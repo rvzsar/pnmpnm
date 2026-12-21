@@ -4,6 +4,7 @@ export interface DiagramTemplate {
   description: string;
   fileName: string;
   xml: string;
+  preview: string;
 }
 
 const SIMPLE_PROCESS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -98,14 +99,18 @@ export const TEMPLATES: DiagramTemplate[] = [
     title: 'Простой процесс',
     description: 'Старт → действие → финиш. Основа любой схемы.',
     fileName: 'simple-process.bpmn',
-    xml: SIMPLE_PROCESS
+    xml: SIMPLE_PROCESS,
+    preview:
+      '<svg viewBox="0 0 96 48" aria-hidden="true"><path d="M16 24h20M60 24h20" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="24" r="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="36" y="16" width="24" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="86" cy="24" r="6" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
   },
   {
     id: 'approval',
     title: 'Согласование заявки',
     description: 'Развилка: заявку можно согласовать или отклонить.',
     fileName: 'approval-process.bpmn',
-    xml: APPROVAL_PROCESS
+    xml: APPROVAL_PROCESS,
+    preview:
+      '<svg viewBox="0 0 96 48" aria-hidden="true"><path d="M16 24h12M48 24h10M58 24 72 12M58 24l14 12" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="24" r="6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="28" y="16" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m58 14 10 10-10 10-10-10z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="84" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="84" cy="36" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
   }
 ];
 

@@ -273,6 +273,7 @@ test('restores a diagram from the version history', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'История версий' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('older.bpmn');
+  await expect(dialog).toContainText(/Первая сохранённая версия|Добавлено элементов|Переименовано/);
   await dialog.locator('li button', { hasText: 'older.bpmn' }).click();
   await expect(page.locator('.statusbar')).toContainText('older.bpmn');
 });
@@ -292,4 +293,24 @@ test('renames and deletes a local diagram', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Поиск команд' }).fill('Удалить диаграмму');
   await page.getByRole('option', { name: /Удалить диаграмму/ }).click();
   await expect(page.locator('.statusbar')).toContainText('process.bpmn');
+});
+
+test('marks disconnected elements on the canvas', async ({ page }) => {
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="D">',
+    '<bpmn:process id="P"><bpmn:startEvent id="S"/><bpmn:task id="T"/><bpmn:endEvent id="E"/></bpmn:process>',
+    '<bpmndi:BPMNDiagram id="B"><bpmndi:BPMNPlane id="BP" bpmnElement="P">',
+    '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="80" y="80" width="36" height="36"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="T_di" bpmnElement="T"><dc:Bounds x="180" y="78" width="100" height="80"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="E_di" bpmnElement="E"><dc:Bounds x="340" y="80" width="36" height="36"/></bpmndi:BPMNShape>',
+    '</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>'
+  ].join('\n');
+  await writeAutosave(page, xml, 'quality.bpmn');
+  await page.reload();
+
+  const badge = page.locator('.quality-badge');
+  await expect(badge).toHaveCount(3);
+  await badge.first().click();
+  await expect(page.locator('.panel .badge')).toContainText(/Начальное событие|Задача|Конечное событие/);
 });

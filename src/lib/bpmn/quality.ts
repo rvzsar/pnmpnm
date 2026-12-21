@@ -6,6 +6,7 @@ export interface QualityCheck {
   ok: boolean;
   hint?: string;
   elementId?: string;
+  elementIds?: string[];
 }
 
 interface FlowElement extends BpmnElement {
@@ -45,7 +46,7 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
   let hasStart = false;
   let hasEnd = false;
   let connected = true;
-  let disconnectedId: string | undefined;
+  const disconnectedIds: string[] = [];
 
   // Single pass: collect flow nodes and evaluate connectivity at the same time.
   for (const element of elements) {
@@ -55,7 +56,6 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
     if (element.type === 'bpmn:StartEvent') hasStart = true;
     else if (element.type === 'bpmn:EndEvent') hasEnd = true;
 
-    if (!connected) continue;
     const incoming = element.incoming?.length ?? 0;
     const outgoing = element.outgoing?.length ?? 0;
     let ok: boolean;
@@ -66,7 +66,7 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
     else ok = incoming > 0 && outgoing > 0;
     if (!ok) {
       connected = false;
-      disconnectedId = element.id;
+      disconnectedIds.push(element.id);
     }
   }
 
@@ -75,7 +75,13 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
   return [
     { id: 'start', label: 'Есть стартовое событие', ok: hasStart },
     { id: 'end', label: 'Есть конечное событие', ok: hasEnd },
-    { id: 'connected', label: 'Все элементы соединены', ok: connected, elementId: disconnectedId },
+    {
+      id: 'connected',
+      label: 'Все элементы соединены',
+      ok: connected,
+      elementId: disconnectedIds[0],
+      elementIds: disconnectedIds
+    },
     {
       id: 'gateways',
       label: 'Шлюзы согласованы',

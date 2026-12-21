@@ -391,3 +391,20 @@ test('runs canvas actions from the slash menu', async ({ page }) => {
   await expect(menu).toHaveCount(0);
   await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
 });
+
+test('shows template previews and a one-time contextual coach mark', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.template-preview svg')).toHaveCount(2);
+
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Gateway_1"]').click();
+  const coach = page.getByRole('status').filter({ hasText: 'Развилка' });
+  await expect(coach).toBeVisible();
+  await coach.getByRole('button', { name: 'Скрыть подсказку' }).click();
+  await expect(coach).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Gateway_1"]').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Развилка' })).toHaveCount(0);
+});
