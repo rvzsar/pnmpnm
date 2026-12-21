@@ -198,6 +198,33 @@ button:disabled { cursor: default; opacity: 0.45; }
   color: var(--accent-contrast);
 }
 
+.next-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
+.next-step-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  cursor: pointer;
+}
+
+.next-step-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .quick-add {
   display: grid;
   place-items: center;

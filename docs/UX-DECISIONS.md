@@ -45,6 +45,7 @@ Working assumption: every state the user can see must be explainable, and every 
 | Labelled version timeline | Medium - data trust | Low | P2 | Done |
 | Template previews | Medium - choice architecture | Low | P3 | Done |
 | Contextual one-time coach marks | Medium - replaces a generic tour | Medium | P3 | Done |
+| Local next-step chips | High - standard BPMN patterns, no AI/backend | Medium | P2 | Done |
 
 ## KPIs and evidence
 

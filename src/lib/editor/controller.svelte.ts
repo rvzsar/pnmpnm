@@ -13,6 +13,7 @@ import {
 import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
 import { buildOverview } from '../overview/build';
+import { suggestNextSteps, type NextStep } from '../bpmn/nextSteps';
 import { updateBreadcrumbs } from '../bpmn/rootStack';
 import type { OverviewData } from '../overview/types';
 import { overviewToSvg } from '../overview/exportSvg';
@@ -584,6 +585,9 @@ class EditorController {
       return;
     }
 
+    const wrapper = document.createElement('div');
+    wrapper.className = 'next-steps';
+
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'quick-add';
@@ -594,10 +598,25 @@ class EditorController {
       event.stopPropagation();
       this.quickAppendTask();
     });
+    wrapper.appendChild(button);
+
+    for (const step of suggestNextSteps(this.selection)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'next-step-chip';
+      chip.dataset.action = step.action;
+      chip.setAttribute('aria-label', `Добавить: ${step.label}`);
+      chip.textContent = step.label;
+      chip.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.runNextStep(step.action);
+      });
+      wrapper.appendChild(chip);
+    }
 
     this.#quickAddOverlay = getService<any>(this.#modeler, 'overlays').add(element, {
-      position: { right: -18, bottom: -16 },
-      html: button,
+      position: { right: -18, top: -12 },
+      html: wrapper,
       show: { minZoom: 0.4 }
     });
   }
@@ -638,6 +657,26 @@ class EditorController {
 
   quickAppendTask(): void {
     this.#appendShape('bpmn:Task');
+  }
+
+  runNextStep(action: NextStep['action']): void {
+    switch (action) {
+      case 'task':
+        this.quickAppendTask();
+        break;
+      case 'gateway':
+        this.appendGateway();
+        break;
+      case 'end':
+        this.#appendShape('bpmn:EndEvent');
+        break;
+      case 'subprocess':
+        this.#appendShape('bpmn:SubProcess');
+        break;
+      case 'branches':
+        this.labelBranches();
+        break;
+    }
   }
 
   appendGateway(): void {

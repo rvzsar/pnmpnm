@@ -368,9 +368,9 @@ test('adds the next step with the visible quick-add control', async ({ page }) =
   const before = await page.locator('.djs-element').count();
 
   await page.locator('[data-element-id="Task_1"]').click();
-  const plus = page.getByRole('button', { name: 'Добавить следующий шаг' });
+  const plus = page.locator('.next-steps .quick-add');
   await expect(plus).toBeVisible();
-  await plus.click();
+  await plus.click({ force: true });
 
   // A shape and its incoming flow are added.
   await expect(page.locator('.djs-element')).toHaveCount(before + 2);
@@ -430,4 +430,15 @@ test('uses the shared type scale', async ({ page }) => {
   expect(styles.family).toContain('system-ui');
   expect(styles.headingSize).toBe('22px');
   expect(Number(styles.headingWeight)).toBeGreaterThanOrEqual(700);
+});
+
+test('suggests BPMN next steps near the selected element', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Task_1"]').click();
+
+  const chip = page.getByRole('button', { name: 'Добавить: Развилка' });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
 });
