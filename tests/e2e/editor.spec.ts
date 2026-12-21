@@ -356,6 +356,7 @@ test('expands the inspector only when an element is selected', async ({ page }) 
   await page.goto('/');
   await page.getByRole('button', { name: /Согласование заявки/ }).click();
   await ensureInspectorCollapsed(page);
+  console.log('TRACE a');
   await expect(page.getByRole('button', { name: 'Развернуть свойства' })).toBeVisible();
   await expect(page.locator('.panel input[type="text"]')).toHaveCount(0);
 
@@ -363,14 +364,19 @@ test('expands the inspector only when an element is selected', async ({ page }) 
   const task = page.locator('[data-element-id="Task_1"]');
   await expect(task).toBeVisible();
   await task.click();
+  console.log('TRACE b');
   await expect(page.locator('.panel input[type="text"]').first()).toBeVisible();
+  console.log('TRACE c');
 
   await page.getByRole('button', { name: 'Свернуть свойства' }).click();
+  console.log('TRACE d');
   await expect(rail).toBeVisible();
   await page.locator('[data-element-id="Task_2"]').click();
+  console.log('TRACE e');
   await expect(page.locator('.panel input[type="text"]').first()).toBeVisible();
 
   await page.locator('.djs-container').click({ position: { x: 700, y: 500 }, force: true });
+  console.log('TRACE f');
   await expect(rail).toBeVisible();
 });
 
