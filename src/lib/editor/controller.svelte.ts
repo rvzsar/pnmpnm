@@ -674,10 +674,23 @@ class EditorController {
       case 'subprocess':
         this.#appendShape('bpmn:SubProcess');
         break;
+      case 'open':
+        this.openSubprocess();
+        break;
       case 'branches':
         this.labelBranches();
         break;
     }
+  }
+
+  openSubprocess(): void {
+    const element = this.#selected as DiagramElement | null;
+    if (!element || element.type !== 'bpmn:SubProcess' || !this.#modeler || this.overviewMode) return;
+    const plane = getService<any>(this.#modeler, 'elementRegistry').get(
+      `${element.id}_plane`
+    ) as DiagramElement | undefined;
+    if (plane) getService<any>(this.#modeler, 'canvas').setRootElement(plane);
+    else this.#modeling().toggleCollapse(element);
   }
 
   appendGateway(): void {
@@ -1130,7 +1143,6 @@ class EditorController {
     });
 
     eventBus.on('root.set', (event: { element: DiagramElement }) => {
-      console.log('DBG root', event.element?.id, (event.element as any)?.parent?.id, this.#rootStack.map((e) => e.id));
       this.#rootElement = event.element ?? null;
       this.#syncRootStack(event.element);
       this.rootIsNested = this.#rootStack.length > 1;

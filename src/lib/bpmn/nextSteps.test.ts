@@ -12,18 +12,22 @@ function selection(patch: Partial<SelectionSnapshot>): SelectionSnapshot {
 }
 
 describe('suggestNextSteps', () => {
-  it('suggests common continuations after a task', () => {
+  it('suggests safe continuations after a task without duplicating the plus button', () => {
     expect(suggestNextSteps(selection({})).map((step) => step.action)).toEqual([
-      'task', 'gateway', 'subprocess', 'end'
+      'gateway', 'subprocess', 'end'
     ]);
   });
 
-  it('stops at an end event and offers branch labels at a split', () => {
+  it('offers to enter a subprocess instead of faking child creation', () => {
+    expect(suggestNextSteps(selection({ type: 'bpmn:SubProcess' }))).toEqual([
+      { id: 'open', label: 'Открыть', action: 'open' }
+    ]);
+  });
+
+  it('stops at an end event and offers branch labels only for a split', () => {
     expect(suggestNextSteps(selection({ type: 'bpmn:EndEvent' }))).toEqual([]);
-    const split = suggestNextSteps(
-      selection({ isGateway: true, type: 'bpmn:ExclusiveGateway', outgoingCount: 2 })
-    );
-    expect(split[0].action).toBe('branches');
-    expect(split).toHaveLength(2);
+    expect(suggestNextSteps(selection({ isGateway: true, outgoingCount: 2 }))).toEqual([
+      { id: 'branches', label: 'Да / Нет', action: 'branches' }
+    ]);
   });
 });

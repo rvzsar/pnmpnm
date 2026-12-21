@@ -72,6 +72,7 @@ These are project rules, not general advice. Each rule has a reason.
 - An overlay container around diagram elements must be `pointer-events: none`; only its real buttons opt back in with `pointer-events: auto`. Otherwise the invisible gaps block clicks on neighbouring elements.
 - Verify this with an e2e hit-test: select an element, then click a neighbouring one without `force` and confirm selection changes.
 - Place overlays clear of the bpmn-js context pad and remove them on selection change, import, overview entry and `destroy`.
+- Do not promise child creation inside a subprocess unless its DI plane exists; offer to enter the subprocess instead of silently creating in the parent root.
 
 ## Accessibility
 

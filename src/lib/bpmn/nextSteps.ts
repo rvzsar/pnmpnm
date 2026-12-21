@@ -3,7 +3,7 @@ import type { SelectionSnapshot } from '../editor/controller.svelte';
 export interface NextStep {
   id: string;
   label: string;
-  action: 'task' | 'gateway' | 'end' | 'subprocess' | 'branches';
+  action: 'task' | 'gateway' | 'end' | 'subprocess' | 'open' | 'branches';
 }
 
 /** Safe BPMN continuations for the selected element. Pure and local-only. */
@@ -17,16 +17,20 @@ export function suggestNextSteps(selection: SelectionSnapshot | null): NextStep[
   }
   if (selection.type === 'bpmn:EndEvent') return [];
 
-  const steps: NextStep[] = [
-    { id: 'task', label: 'Шаг', action: 'task' },
-    { id: 'gateway', label: 'Развилка', action: 'gateway' }
-  ];
-
-  if (selection.isGateway && selection.outgoingCount === 2) {
-    steps.unshift({ id: 'branches', label: 'Да / Нет', action: 'branches' });
+  if (selection.type === 'bpmn:SubProcess') {
+    // Creating a child requires a DI plane; entering the subprocess is always safe.
+    return [{ id: 'open', label: 'Открыть', action: 'open' }];
   }
-  if (selection.isGateway) return steps.slice(0, 2);
-  steps.push({ id: 'subprocess', label: 'Подпроцесс', action: 'subprocess' });
-  steps.push({ id: 'end', label: 'Финиш', action: 'end' });
-  return steps.slice(0, 4);
+
+  if (selection.isGateway) {
+    return selection.outgoingCount === 2
+      ? [{ id: 'branches', label: 'Да / Нет', action: 'branches' }]
+      : [{ id: 'task', label: 'Шаг', action: 'task' }];
+  }
+
+  return [
+    { id: 'gateway', label: 'Развилка', action: 'gateway' },
+    { id: 'subprocess', label: 'Подпроцесс', action: 'subprocess' },
+    { id: 'end', label: 'Финиш', action: 'end' }
+  ];
 }

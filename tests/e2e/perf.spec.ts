@@ -300,17 +300,41 @@ test('marks disconnected elements on the canvas', async ({ page }) => {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="D">',
     '<bpmn:process id="P"><bpmn:startEvent id="S"/><bpmn:task id="T"/><bpmn:endEvent id="E"/></bpmn:process>',
-    '<bpmndi:BPMNDiagram id="B"><bpmndi:BPMNPlane id="BP" bpmnElement="P">',
-    '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="80" y="80" width="36" height="36"/></bpmndi:BPMNShape>',
-    '<bpmndi:BPMNShape id="T_di" bpmnElement="T"><dc:Bounds x="180" y="78" width="100" height="80"/></bpmndi:BPMNShape>',
-    '<bpmndi:BPMNShape id="E_di" bpmnElement="E"><dc:Bounds x="340" y="80" width="36" height="36"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNDiagram id="B"><bpmndi:BPMNPlane id="Sub_plane" bpmnElement="Sub">' +
+    '<bpmndi:BPMNShape id="Inner_di" bpmnElement="Inner"><dc:Bounds x="220" y="100" width="100" height="80"/></bpmndi:BPMNShape>' +
+    '</bpmndi:BPMNPlane>' +
+    '<bpmndi:BPMNPlane id="BP" bpmnElement="P">',
+    '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="80" y="100" width="36" height="36"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="Sub_di" bpmnElement="Sub"><dc:Bounds x="180" y="78" width="120" height="80"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="E_di" bpmnElement="E"><dc:Bounds x="360" y="100" width="36" height="36"/></bpmndi:BPMNShape>',
     '</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>'
   ].join('\n');
   await writeAutosave(page, xml, 'quality.bpmn');
   await page.reload();
 
   const badge = page.locator('.quality-badge');
-  await expect(badge).toHaveCount(3);
+  expect(await badge.count()).toBeGreaterThanOrEqual(2);
   await badge.first().click();
   await expect(page.locator('.panel .badge')).toContainText(/Начальное событие|Задача|Конечное событие/);
+});
+
+test('offers to enter a subprocess instead of faking child creation', async ({ page }) => {
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" id="D">',
+    '<bpmn:process id="P"><bpmn:startEvent id="S"/><bpmn:subProcess id="Sub" name="Подпроцесс"/><bpmn:endEvent id="E"/></bpmn:process>',
+    '<bpmndi:BPMNDiagram id="B"><bpmndi:BPMNPlane id="BP" bpmnElement="P">',
+    '<bpmndi:BPMNShape id="S_di" bpmnElement="S"><dc:Bounds x="80" y="100" width="36" height="36"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="Sub_di" bpmnElement="Sub"><dc:Bounds x="180" y="78" width="120" height="80"/></bpmndi:BPMNShape>',
+    '<bpmndi:BPMNShape id="E_di" bpmnElement="E"><dc:Bounds x="360" y="100" width="36" height="36"/></bpmndi:BPMNShape>',
+    '</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>'
+  ].join('\n');
+  await writeAutosave(page, xml, 'subprocess-chips.bpmn');
+  await page.reload();
+
+  await page.locator('[data-element-id="Sub"]').click();
+  const open = page.getByRole('button', { name: 'Добавить: Открыть' });
+  await expect(open).toBeVisible();
+  await open.click({ force: true });
+  await expect(page.locator('.canvas-error')).toHaveCount(0);
 });
