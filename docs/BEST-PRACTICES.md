@@ -67,6 +67,12 @@ These are project rules, not general advice. Each rule has a reason.
 - Use tabular numerals for counts, zoom and timestamps; monospace only for IDs/code.
 - Headings use tight tracking, body uses neutral tracking; never rely on synthetic bold/italic.
 
+## Canvas overlays
+
+- An overlay container around diagram elements must be `pointer-events: none`; only its real buttons opt back in with `pointer-events: auto`. Otherwise the invisible gaps block clicks on neighbouring elements.
+- Verify this with an e2e hit-test: select an element, then click a neighbouring one without `force` and confirm selection changes.
+- Place overlays clear of the bpmn-js context pad and remove them on selection change, import, overview entry and `destroy`.
+
 ## Accessibility
 
 - Modal dialogs must trap Tab focus, focus their first control and close on Escape; one Escape must not close two stacked dialogs.
