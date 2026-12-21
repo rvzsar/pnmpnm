@@ -157,7 +157,7 @@
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-body);
     text-align: left;
     cursor: pointer;
   }
@@ -175,7 +175,7 @@
     margin: 0;
     padding: 16px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--fs-body);
     text-align: center;
   }
 </style>

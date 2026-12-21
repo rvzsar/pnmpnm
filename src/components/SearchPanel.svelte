@@ -126,7 +126,7 @@
     outline: none;
     background: transparent;
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 
   input::placeholder {

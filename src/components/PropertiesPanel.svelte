@@ -288,11 +288,11 @@
 
   h2 {
     margin: 0;
-    color: var(--muted);
-    font-size: 12px;
+    color: var(--text);
+    font-size: var(--fs-title);
     font-weight: 650;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: var(--lh-title);
+    letter-spacing: var(--tracking-tight);
   }
 
   .panel-body {
@@ -315,7 +315,7 @@
     border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent-text);
-    font-size: 11px;
+    font-size: var(--fs-label);
     font-weight: 650;
     white-space: nowrap;
   }
@@ -323,8 +323,8 @@
   code {
     overflow: hidden;
     color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -334,8 +334,15 @@
     flex-direction: column;
     gap: 6px;
     color: var(--text);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+
+  input, textarea, select {
+    font-size: var(--fs-body);
+    font-weight: 400;
+    line-height: var(--lh-body);
   }
 
   label.check {

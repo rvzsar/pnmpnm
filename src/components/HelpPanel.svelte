@@ -240,7 +240,7 @@
   .help-content {
     padding: 16px 18px 40px;
     overflow: auto;
-    font-size: 13px;
+    font-size: var(--fs-body);
     line-height: 1.55;
   }
 

@@ -167,14 +167,17 @@
 
   h2 {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--fs-headline);
+    font-weight: 700;
+    line-height: var(--lh-headline);
+    letter-spacing: -0.025em;
   }
 
   p {
     margin: 6px 0 18px;
     color: var(--muted);
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: var(--fs-body);
+    line-height: 1.55;
   }
 
   .options {
@@ -209,12 +212,20 @@
   }
 
   .option strong {
-    font-size: 13.5px;
+    font-size: var(--fs-body-strong);
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }
 
   .option span {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .option .template-preview {
+    color: var(--accent);
+    font-size: inherit;
   }
 
   .skip {

@@ -60,6 +60,13 @@ These are project rules, not general advice. Each rule has a reason.
 - Precache the shell and the modeler chunk for offline use; raise `maximumFileSizeToCacheInBytes` if the modeler chunk grows.
 - Test offline mode in Playwright before shipping.
 
+## Typography
+
+- Use the shared type tokens (`--fs-*`, `--lh-*`) following M3 roles: label, body, title, headline. Do not hard-code one-off font sizes in new components.
+- Keep the zero-download system font stack; adding a webfont requires a measured bundle/performance impact first.
+- Use tabular numerals for counts, zoom and timestamps; monospace only for IDs/code.
+- Headings use tight tracking, body uses neutral tracking; never rely on synthetic bold/italic.
+
 ## Accessibility
 
 - Modal dialogs must trap Tab focus, focus their first control and close on Escape; one Escape must not close two stacked dialogs.

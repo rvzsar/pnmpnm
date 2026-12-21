@@ -408,3 +408,26 @@ test('shows template previews and a one-time contextual coach mark', async ({ pa
   await page.locator('[data-element-id="Gateway_1"]').click();
   await expect(page.getByRole('status').filter({ hasText: 'Развилка' })).toHaveCount(0);
 });
+
+test('uses the shared type scale', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.welcome h2')).toBeVisible();
+  const styles = await page.evaluate(() => {
+    const body = getComputedStyle(document.body);
+    const heading = document.querySelector('.welcome h2');
+    const headingStyle = heading ? getComputedStyle(heading) : null;
+    return {
+      size: body.fontSize,
+      lineHeight: body.lineHeight,
+      family: body.fontFamily,
+      headingSize: headingStyle?.fontSize,
+      headingWeight: headingStyle?.fontWeight
+    };
+  });
+
+  expect(styles.size).toBe('13.5px');
+  expect(styles.lineHeight).toBe('20px');
+  expect(styles.family).toContain('system-ui');
+  expect(styles.headingSize).toBe('22px');
+  expect(Number(styles.headingWeight)).toBeGreaterThanOrEqual(700);
+});

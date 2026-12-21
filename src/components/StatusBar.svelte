@@ -73,7 +73,8 @@
     border-top: 1px solid var(--border);
     background: var(--panel);
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
 
   button.file {
@@ -113,6 +114,7 @@
     gap: 6px;
     color: var(--text);
     font-weight: 600;
+    letter-spacing: -0.006em;
   }
 
   .dot {

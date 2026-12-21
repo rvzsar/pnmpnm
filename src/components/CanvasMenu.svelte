@@ -127,7 +127,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-body);
   }
 
   input:focus-visible { outline: none; }
@@ -145,12 +145,12 @@
     background: none;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--fs-body);
     text-align: left;
     cursor: pointer;
   }
 
   button.active { background: var(--panel); color: var(--accent); }
   small { color: var(--muted); }
-  .empty { margin: 0; padding: 14px; color: var(--muted); font-size: 13px; text-align: center; }
+  .empty { margin: 0; padding: 14px; color: var(--muted); font-size: var(--fs-body); text-align: center; }
 </style>

@@ -1,5 +1,19 @@
 :root {
-  font-family: 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* M3 type roles (body/label/title/headline) on a zero-download system stack. */
+  --font-ui: system-ui, -apple-system, 'Segoe UI Variable', 'Segoe UI', 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', 'Consolas', monospace;
+  --fs-label: 11.5px;
+  --fs-body: 13.5px;
+  --fs-body-strong: 14.5px;
+  --fs-title: 16px;
+  --fs-headline: 22px;
+  --lh-label: 16px;
+  --lh-body: 20px;
+  --lh-title: 22px;
+  --lh-headline: 28px;
+  --tracking-tight: -0.018em;
+  --tracking-label: 0.012em;
+  font-family: var(--font-ui);
   color-scheme: light;
   --bg: #f3f4f6;
   --panel: #ffffff;
@@ -72,9 +86,36 @@ body {
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 400;
+  letter-spacing: -0.004em;
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
 }
 
-button, input, textarea, select { font: inherit; }
+:where(h1, h2, h3) {
+  margin: 0;
+  font-weight: 650;
+  line-height: var(--lh-title);
+  letter-spacing: var(--tracking-tight);
+}
+
+:where(code, .mono) {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.numeric) {
+  font-variant-numeric: tabular-nums;
+}
+
+button, input, textarea, select {
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.45; }
 

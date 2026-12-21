@@ -150,9 +150,9 @@
   }
 
   .brand-name {
-    font-size: 13.5px;
+    font-size: var(--fs-body-strong);
     font-weight: 650;
-    letter-spacing: 0.2px;
+    letter-spacing: var(--tracking-tight);
     white-space: nowrap;
   }
 
@@ -176,9 +176,9 @@
     background: transparent;
     color: var(--toolbar-muted);
     padding: 7px 10px;
-    font-size: 12.5px;
-    font-weight: 550;
-    line-height: 1;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    line-height: 1.2;
   }
 
   button:hover:not(:disabled) {
