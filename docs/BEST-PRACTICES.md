@@ -53,6 +53,7 @@ These are project rules, not general advice. Each rule has a reason.
 - Hashed assets are immutable; `sw.js` and the web manifest must not be long-cached (see `vercel.json`).
 - No SPA rewrite is configured because the app has a single route. Add a rewrite only when a client-side router appears.
 - If a backend appears later (sharing, accounts), add serverless functions or an external API; the editor itself stays static.
+- Record new dependencies with a measured bundle delta and why. `@vercel/analytics` was added by integration PR and is documented in STACK (+0.87 KB gzip).
 
 ## PWA
 

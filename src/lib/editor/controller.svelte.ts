@@ -172,8 +172,6 @@ class EditorController {
   viewport = $state<Viewbox>({ x: 0, y: 0, width: 0, height: 0 });
   diagramVersion = $state(0);
   theme = $state<Theme>(readTheme());
-  rootIsNested = $state(false);
-  rootName = $state('');
   breadcrumbs = $state<Array<{ id: string; name: string }>>([]);
   storageAvailable = $state(true);
   readOnly = $state(false);
@@ -1145,8 +1143,6 @@ class EditorController {
     eventBus.on('root.set', (event: { element: DiagramElement }) => {
       this.#rootElement = event.element ?? null;
       this.#syncRootStack(event.element);
-      this.rootIsNested = this.#rootStack.length > 1;
-      this.rootName = event.element?.businessObject?.name ?? '';
       if (this.#rootStack.length > 1) {
         this.#showCoach('subprocess', 'Вы внутри подпроцесса. Хлебные крошки сверху вернут на предыдущий уровень.');
       }

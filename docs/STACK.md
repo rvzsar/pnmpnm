@@ -1,6 +1,6 @@
 # Stack decisions
 
-Status: accepted for v0.1. Last reviewed: 2026-12-14 against the installed `package.json` tree.
+Status: accepted for v0.1. Last reviewed: 2026-12-21 against the installed `package.json` tree.
 
 ## Summary
 
@@ -17,6 +17,7 @@ Status: accepted for v0.1. Last reviewed: 2026-12-14 against the installed `pack
 | Unit tests | Vitest | 5.x | Native Vite integration. |
 | E2E | Playwright | 1.65.x | Real Chromium for SVG/canvas and file API flows. |
 | Hosting | Vercel | — | Static SPA; HTTPS; edge caching; optional serverless later. |
+| Analytics | @vercel/analytics | 2.0.x | Client-side `inject()` in `main.ts` for aggregate usage by Vercel; no backend in our code. Measured +0.87 KB gzip to the main chunk (54.20 vs 53.33 KB); revisit if privacy or bundle budget changes. |
 
 ## Constraints we accept
 
