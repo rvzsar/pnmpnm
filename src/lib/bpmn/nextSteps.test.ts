@@ -24,6 +24,13 @@ describe('suggestNextSteps', () => {
     ]);
   });
 
+  it('offers insertion when a sequence flow is selected', () => {
+    expect(suggestNextSteps(selection({ isSequenceFlow: true, type: 'bpmn:SequenceFlow' }))).toEqual([
+      { id: 'insert', label: 'Вставить шаг', action: 'insert' },
+      { id: 'straighten', label: 'Выпрямить', action: 'straighten' }
+    ]);
+  });
+
   it('stops at an end event and offers branch labels only for a split', () => {
     expect(suggestNextSteps(selection({ type: 'bpmn:EndEvent' }))).toEqual([]);
     expect(suggestNextSteps(selection({ isGateway: true, outgoingCount: 2 }))).toEqual([

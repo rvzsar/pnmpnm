@@ -568,10 +568,30 @@ class EditorController {
       case 'open':
         this.openSubprocess();
         break;
+      case 'insert':
+        this.insertIntoFlow();
+        break;
+      case 'straighten':
+        this.straightenConnection();
+        break;
       case 'branches':
         this.labelBranches();
         break;
     }
+  }
+
+  straightenConnection(): void {
+    const element = this.#selected;
+    if (!element || !this.#modeler || this.readOnly || this.simulationActive || this.overviewMode) return;
+    if (!(element as { waypoints?: unknown }).waypoints) return;
+    this.#modeling().layoutConnection(element);
+  }
+
+  insertIntoFlow(): void {
+    const element = this.#selected;
+    if (!element || !this.#modeler || this.readOnly || this.simulationActive || this.overviewMode) return;
+    if (!element.type.endsWith('SequenceFlow')) return;
+    getService<any>(this.#modeler, 'insertOnFlow').execute(element, 'bpmn:Task');
   }
 
   openSubprocess(): void {

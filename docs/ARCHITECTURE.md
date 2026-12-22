@@ -33,6 +33,7 @@ src/
       importer.ts               worker parse -> overview decision -> SVG import pipeline
       documentCommands.ts       local-first rename/delete/recent/recovery operations
       searchIndex.ts            incremental cached search index
+      insertOnFlow.ts           atomic insert-step-into-flow command module
     errors.ts                   shared error-to-message helper
     files/
       fileAccess.ts             File System Access API + fallbacks, downloads

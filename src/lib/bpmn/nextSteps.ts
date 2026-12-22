@@ -3,12 +3,18 @@ import type { SelectionSnapshot } from '../editor/controller.svelte';
 export interface NextStep {
   id: string;
   label: string;
-  action: 'task' | 'gateway' | 'end' | 'subprocess' | 'open' | 'branches';
+  action: 'task' | 'gateway' | 'end' | 'subprocess' | 'open' | 'branches' | 'insert' | 'straighten';
 }
 
 /** Safe BPMN continuations for the selected element. Pure and local-only. */
 export function suggestNextSteps(selection: SelectionSnapshot | null): NextStep[] {
-  if (!selection || selection.isSequenceFlow) return [];
+  if (!selection) return [];
+  if (selection.isSequenceFlow) {
+    return [
+      { id: 'insert', label: 'Вставить шаг', action: 'insert' },
+      { id: 'straighten', label: 'Выпрямить', action: 'straighten' }
+    ];
+  }
   if (selection.isProcess) {
     return [
       { id: 'start', label: 'Старт', action: 'task' },

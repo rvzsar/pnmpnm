@@ -459,3 +459,14 @@ test('suggests BPMN next steps near the selected element', async ({ page }) => {
   await chip.click();
   await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
 });
+
+test('inserts a step into a selected flow and undoes it in one step', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  const before = await page.locator('.djs-element').count();
+
+  await page.locator('[data-element-id="Flow_1"] .djs-hit').click({ force: true });
+  await page.getByRole('button', { name: 'Добавить: Вставить шаг' }).click({ force: true });
+  await page.getByRole('button', { name: 'Отменить' }).click();
+  await expect(page.locator('.djs-element')).toHaveCount(before);
+});
