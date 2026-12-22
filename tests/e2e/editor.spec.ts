@@ -546,12 +546,12 @@ test('shows a visual diff of two BPMN files', async ({ page }) => {
   await inputs.nth(0).setInputFiles({
     name: 'before.bpmn',
     mimeType: 'application/xml',
-    buffer: Buffer.from(xml(''))
+    buffer: new TextEncoder().encode(xml(''))
   });
   await inputs.nth(1).setInputFiles({
     name: 'after.bpmn',
     mimeType: 'application/xml',
-    buffer: Buffer.from(xml('<bpmn:task id="T" name="Шаг"/>'))
+    buffer: new TextEncoder().encode(xml('<bpmn:task id="T" name="Шаг"/>'))
   });
   await dialog.getByRole('button', { name: 'Сравнить' }).click();
 
