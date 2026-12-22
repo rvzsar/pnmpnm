@@ -1052,7 +1052,7 @@ class EditorController {
       this.diffOpen = true;
 
       const changed = new Set(
-        this.diff.entries.filter((entry) => entry.kind !== 'removed').map((entry) => entry.id)
+        this.diff.entries.filter((entry) => !entry.removed).map((entry) => entry.id)
       );
       if (this.#modeler) {
         const registry = getService<any>(this.#modeler, 'elementRegistry');
@@ -1060,8 +1060,8 @@ class EditorController {
           const element = registry.get(id) as DiagramElement | undefined;
           const gfx = element?.gfx;
           if (!gfx?.classList) continue;
-          const kind = this.diff.entries.find((entry) => entry.id === id)?.kind;
-          gfx.classList.add(kind === 'added' ? 'bpmn-diff-added' : 'bpmn-diff-changed');
+          const entry = this.diff.entries.find((item) => item.id === id);
+          gfx.classList.add(entry?.added ? 'bpmn-diff-added' : 'bpmn-diff-changed');
           this.#diffIds.push(id);
         }
       }

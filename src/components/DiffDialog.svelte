@@ -5,6 +5,13 @@
   let before = $state('');
   let after = $state('');
   let busy = $state(false);
+  let hideLayout = $state(false);
+
+  const visibleEntries = $derived(
+    hideLayout
+      ? (editor.diff?.entries ?? []).filter((entry) => entry.semantic)
+      : (editor.diff?.entries ?? []).filter((entry) => entry.semantic || !entry.moved)
+  );
 
   async function pick(event: Event, slot: 'before' | 'after'): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
@@ -51,15 +58,26 @@
 
       {#if editor.diff}
         <p class="summary">
-          Добавлено: {editor.diff.added} · Удалено: {editor.diff.removed} · Изменено: {editor.diff.changed}
+          Добавлено: {editor.diff.added} · Удалено: {editor.diff.removed} · Изменено: {editor.diff.changed} · Перемещено: {editor.diff.moved} · Размер: {editor.diff.resized}
         </p>
-        {#if editor.diff.entries.length}
+        {#if !hideLayout && editor.diff?.moveGroups.length}
+          <div class="groups">
+            {#each editor.diff.moveGroups.slice(0, 10) as group (group.dx + ':' + group.dy)}
+              <span>↔ {group.count} на ({group.dx >= 0 ? '+' : ''}{group.dx}, {group.dy >= 0 ? '+' : ''}{group.dy})</span>
+            {/each}
+          </div>
+        {/if}
+        <label class="filter">
+          <input type="checkbox" bind:checked={hideLayout} />
+          Скрыть изменения раскладки
+        </label>
+        {#if visibleEntries.length}
           <ul>
-            {#each editor.diff.entries.slice(0, 40) as entry (entry.id + entry.kind)}
+            {#each visibleEntries.slice(0, 40) as entry (entry.id + String(entry.semantic) + String(entry.moved) + String(entry.resized))}
               <li>
                 <button onclick={() => editor.focusQualityIssue(entry.id)}>
-                  <span class="badge" data-kind={entry.kind}>
-                    {entry.kind === 'added' ? '+' : entry.kind === 'removed' ? '−' : '~'}
+                  <span class="badge" data-kind={entry.added ? 'added' : entry.removed ? 'removed' : 'changed'}>
+                    {entry.added ? '+' : entry.removed ? '−' : '~'}
                   </span>
                   <span>{entry.name || entry.id}</span>
                   <small>{entry.type.replace('bpmn:', '')}</small>
@@ -107,6 +125,9 @@
   .compare { padding: 8px; border: 1px solid var(--accent); border-radius: 7px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
 
   .summary { font-size: 12.5px; color: var(--muted); }
+  .groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .groups span { padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; }
+  .filter { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
   ul { margin: 10px 0 0; padding: 0; list-style: none; }
   li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
   li button:hover { background: var(--bg); }

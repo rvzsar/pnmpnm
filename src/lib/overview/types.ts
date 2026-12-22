@@ -10,6 +10,7 @@ export interface OverviewShape extends OverviewPoint {
   name: string;
   width: number;
   height: number;
+  parentId?: string;
 }
 
 export interface OverviewEdge {
@@ -17,6 +18,9 @@ export interface OverviewEdge {
   elementId: string;
   type: string;
   points: OverviewPoint[];
+  sourceId?: string;
+  targetId?: string;
+  parentId?: string;
 }
 
 export interface OverviewEntry {
@@ -24,6 +28,10 @@ export interface OverviewEntry {
   name: string;
   type: string;
   documentation: string;
+  parentId?: string;
+  condition?: string;
+  isDefault?: boolean;
+  extensionKey?: string;
 }
 
 export interface OverviewQualityNode {

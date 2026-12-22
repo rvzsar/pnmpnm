@@ -42,6 +42,23 @@ function refs(value: unknown): string[] {
     .filter((id): id is string => Boolean(id));
 }
 
+
+function extensionKey(value: unknown, byId: Map<string, SerializedNode>): string {
+  return refs(value)
+    .map((id) => {
+      const node = byId.get(id);
+      if (!node) return '';
+      const props = Object.keys(node.props)
+        .sort()
+        .map((key) => `${key}=${text(node.props[key])}`)
+        .join(',');
+      return `${node.type}(${props})`;
+    })
+    .filter(Boolean)
+    .sort()
+    .join('|');
+}
+
 /** Builds lightweight, DOM-free geometry and search data from a parsed graph. */
 export function buildOverview(graph: SerializedDefinitions): OverviewData {
   const byId = new Map<string, SerializedNode>();
@@ -66,7 +83,8 @@ export function buildOverview(graph: SerializedDefinitions): OverviewData {
         x: number(boundsNode.props.x),
         y: number(boundsNode.props.y),
         width: number(boundsNode.props.width),
-        height: number(boundsNode.props.height)
+        height: number(boundsNode.props.height),
+        parentId: element.parent
       });
       continue;
     }
@@ -85,7 +103,10 @@ export function buildOverview(graph: SerializedDefinitions): OverviewData {
         id: node.id,
         elementId: element.props.id ? String(element.props.id) : elementId,
         type: element.type,
-        points
+        points,
+        sourceId: ref(element.props.sourceRef) ?? undefined,
+        targetId: ref(element.props.targetRef) ?? undefined,
+        parentId: element.parent
       });
       continue;
     }
@@ -103,11 +124,16 @@ export function buildOverview(graph: SerializedDefinitions): OverviewData {
       .filter(Boolean)
       .join('\n');
 
+    const conditionNode = byId.get(ref(node.props.conditionExpression) ?? '');
     entries.push({
       id,
       name: text(node.props.name),
       type: node.type,
-      documentation
+      documentation,
+      parentId: node.parent,
+      condition: text(conditionNode?.props.body),
+      isDefault: Boolean(ref(node.props.default)),
+      extensionKey: extensionKey(node.props.extensionElements, byId)
     });
 
     quality.push({
