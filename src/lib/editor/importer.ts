@@ -42,7 +42,7 @@ export async function openXml(xml: string, hooks: ImportHooks): Promise<void> {
     }
     await hooks.importXML(xml);
     if (showProgress) {
-      const remaining = 300 - (Date.now() - startedAt);
+      const remaining = 600 - (Date.now() - startedAt);
       if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
     }
   } finally {

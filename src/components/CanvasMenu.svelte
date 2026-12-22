@@ -1,45 +1,10 @@
 <script lang="ts">
   import { editor } from '../lib/editor/controller.svelte';
   import { focusTrap } from '../lib/ui/focusTrap';
+  import { filterCommands } from '../lib/editor/commands';
 
-  interface Action {
-    id: string;
-    label: string;
-    hint: string;
-    run: () => void;
-  }
-
-  $effect(() => {
-    if (editor.canvasMenuOpen) {
-      editor.canvasMenuQuery = '';
-      editor.canvasMenuIndex = 0;
-    }
-  });
-
-  const actions = $derived<Action[]>([
-    ...(editor.selection
-      ? [
-          { id: 'next', label: 'Следующий шаг', hint: 'Tab', run: () => editor.quickAppendTask() },
-          { id: 'gateway', label: 'Шлюз после шага', hint: 'Решение', run: () => editor.appendGateway() },
-          { id: 'delete', label: 'Удалить выбранное', hint: 'Delete', run: () => editor.deleteSelected() }
-        ]
-      : []),
-    { id: 'search', label: 'Поиск по диаграмме', hint: 'Ctrl+F', run: () => editor.openSearch() },
-    { id: 'fit', label: 'Показать всю диаграмму', hint: 'Fit', run: () => editor.fit() },
-    { id: 'save', label: 'Сохранить', hint: 'Ctrl+S', run: () => void editor.save() }
-  ]);
-
-  const results = $derived(
-    actions.filter((action) => {
-      const needle = editor.canvasMenuQuery.trim().toLowerCase();
-      return !needle || (action.label + ' ' + action.hint).toLowerCase().includes(needle);
-    })
-  );
-
-  function run(action: Action): void {
-    editor.closeCanvasMenu();
-    action.run();
-  }
+  const context = $derived(editor.commandContext());
+  const results = $derived(filterCommands(editor.canvasMenuQuery, context));
 
   function onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented) return;
@@ -51,8 +16,8 @@
       editor.moveCanvasMenu(-1, results.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const action = results[editor.canvasMenuIndex];
-      if (action) run(action);
+      const command = results[editor.canvasMenuIndex];
+      if (command) editor.runCommand(command.id);
     }
   }
 </script>
@@ -77,17 +42,17 @@
       />
       {#if results.length}
         <ul role="listbox" aria-label="Действия">
-          {#each results as action, position (action.id)}
+          {#each results as command, position (command.id)}
             <li>
               <button
                 type="button"
                 role="option"
                 aria-selected={position === editor.canvasMenuIndex}
                 class:active={position === editor.canvasMenuIndex}
-                onclick={() => run(action)}
+                onclick={() => editor.runCommand(command.id)}
               >
-                <span>{action.label}</span>
-                <small>{action.hint}</small>
+                <span>{command.title}</span>
+                <small>{command.hint}</small>
               </button>
             </li>
           {/each}

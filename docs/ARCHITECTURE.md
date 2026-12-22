@@ -35,6 +35,7 @@ src/
       searchIndex.ts            incremental cached search index
       insertOnFlow.ts           atomic insert-step-into-flow command module
       description.ts            stable Markdown linearization of the process graph
+      commands.ts               single command registry shared by /, Ctrl+K and toolbar
     overview/
       diff.ts                   added/removed/changed comparison of two parsed diagrams
     errors.ts                   shared error-to-message helper

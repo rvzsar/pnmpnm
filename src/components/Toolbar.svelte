@@ -54,14 +54,14 @@
 
   <div class="group">
     <button
-      onclick={() => void editor.newDiagram()}
+      onclick={() => editor.runCommand('new')}
       title="Новая диаграмма"
       disabled={editor.status === 'loading'}
     >
       Создать
     </button>
     <button
-      onclick={() => void editor.open()}
+      onclick={() => editor.runCommand('open')}
       title="Открыть (Ctrl+O)"
       disabled={editor.status === 'loading'}
     >
@@ -70,7 +70,7 @@
     <button onclick={() => void editor.openHistory()} title="История версий" disabled={!ready}>
       История
     </button>
-    <button class="primary" onclick={() => void editor.save()} title="Сохранить (Ctrl+S)" disabled={!ready}>
+    <button class="primary" onclick={() => editor.runCommand('save')} title="Сохранить (Ctrl+S)" disabled={!ready}>
       Сохранить
     </button>
 
@@ -99,8 +99,8 @@
   </div>
 
   <div class="group">
-    <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo || editor.simulationActive || editor.readOnly}>Отменить</button>
-    <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo || editor.simulationActive || editor.readOnly}>Повторить</button>
+    <button onclick={() => editor.runCommand('undo')} title="Отменить" disabled={!editor.canUndo || editor.simulationActive || editor.readOnly}>Отменить</button>
+    <button onclick={() => editor.runCommand('redo')} title="Повторить" disabled={!editor.canRedo || editor.simulationActive || editor.readOnly}>Повторить</button>
     <div class="export" bind:this={alignWrap}>
       <button
         onclick={() => (alignOpen = !alignOpen)}
@@ -168,7 +168,7 @@
     <button
       class="simulation"
       class:active={editor.simulationActive}
-      onclick={() => editor.toggleSimulation()}
+      onclick={() => editor.runCommand('simulation')}
       title={editor.simulationActive ? 'Остановить симуляцию' : 'Запустить симуляцию'}
       disabled={!ready || editor.overviewMode}
     >
@@ -180,11 +180,11 @@
     <button onclick={() => editor.zoomOut()} title="Уменьшить масштаб" aria-label="Уменьшить масштаб">−</button>
     <span class="zoom">{zoomLabel}</span>
     <button onclick={() => editor.zoomIn()} title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
-    <button onclick={() => editor.fit()} title="Вписать в экран">Вписать</button>
-    <button onclick={() => editor.toggleStructure()} title="Структура процесса">Структура</button>
+    <button onclick={() => editor.runCommand('fit')} title="Вписать в экран">Вписать</button>
+    <button onclick={() => editor.runCommand('structure')} title="Структура процесса">Структура</button>
     <button
       class="theme"
-      onclick={() => editor.toggleTheme()}
+      onclick={() => editor.runCommand('theme')}
       title="Переключить тему"
       aria-label={editor.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
       aria-pressed={editor.theme === 'dark'}

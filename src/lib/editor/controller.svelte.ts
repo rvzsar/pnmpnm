@@ -19,6 +19,7 @@ import { SearchIndex } from './searchIndex';
 import { message } from '../errors';
 import { buildStructure, type StructureNode } from '../bpmn/structure';
 import { diffOverviews, type DiffSummary } from '../overview/diff';
+import { commands as registry, type CommandApi, type CommandContext } from './commands';
 import { buildOverview } from '../overview/build';
 import { parseXmlInMain } from '../bpmn/parseXmlInMain';
 import { processToMarkdown, type DescriptionNode } from '../bpmn/description';
@@ -116,6 +117,8 @@ class EditorController {
   #paletteButton: HTMLButtonElement | null = null;
   #paletteSearch: HTMLInputElement | null = null;
   #coachTimer: ReturnType<typeof setTimeout> | null = null;
+  #structureTimer: number | null = null;
+  #structureIsIdle = false;
   #overlays: CanvasOverlays | null = null;
   #search: SearchIndex | null = null;
   #documents = new DocumentCommands({
@@ -184,6 +187,7 @@ class EditorController {
   selection = $state<SelectionSnapshot | null>(null);
   selectionCount = $state(0);
   structureOpen = $state(false);
+  structureLimit = $state(150);
   diffOpen = $state(false);
   diff = $state.raw<DiffSummary | null>(null);
   #diffIds: string[] = [];
@@ -221,6 +225,7 @@ class EditorController {
   importProgress = $state<{ stage: string; percent: number } | null>(null);
   recent = $state<RecentDocument[]>([]);
   commandOpen = $state(false);
+  commands = registry;
   coach = $state<{ id: string; text: string } | null>(null);
   canvasMenuOpen = $state(false);
   canvasMenuQuery = $state('');
@@ -293,6 +298,7 @@ class EditorController {
   }
 
   destroy(): void {
+    this.#cancelStructure();
     this.#clearDiffHighlight();
     if (this.#coachTimer) clearTimeout(this.#coachTimer);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
@@ -959,8 +965,59 @@ class EditorController {
     writeInspectorPreference(this.inspectorPinned);
   }
 
+  commandApi: CommandApi = {
+    insertIntoFlow: () => this.insertIntoFlow(),
+    createNode: (type) => this.createNode(type),
+    replaceSelected: (type) => this.replaceSelected(type),
+    newDiagram: () => this.newDiagram(),
+    open: () => this.open(),
+    save: () => this.save(),
+    beginRename: () => this.beginRename(),
+    deleteDiagram: () => this.deleteDiagram(),
+    openSearch: () => this.openSearch(),
+    fit: () => this.fit(),
+    toggleTheme: () => this.toggleTheme(),
+    toggleSimulation: () => this.toggleSimulation(),
+    toggleStructure: () => this.toggleStructure(),
+    exportSvg: () => this.exportSvg(),
+    exportPng: () => this.exportPng(),
+    exportDescription: () => this.exportDescription(),
+    openDiff: () => this.openDiff(),
+    startTour: () => this.startTour(),
+    undo: () => this.undo(),
+    redo: () => this.redo(),
+    alignSelection: (alignment) => this.alignSelection(alignment),
+    distributeSelection: (axis) => this.distributeSelection(axis)
+  };
+
+  commandContext(): CommandContext {
+    return {
+      selection: this.selection,
+      selectionCount: this.selectionCount,
+      theme: this.theme,
+      simulationActive: this.simulationActive,
+      readOnly: this.readOnly,
+      overviewMode: this.overviewMode,
+      canUndo: this.canUndo,
+      canRedo: this.canRedo
+    };
+  }
+
+  runCommand(id: string): void {
+    const command = this.commands.find((item) => item.id === id);
+    if (!command) return;
+    this.commandOpen = false;
+    this.canvasMenuOpen = false;
+    command.run(this.commandApi);
+  }
+
   toggleStructure(): void {
     this.structureOpen = !this.structureOpen;
+    if (this.structureOpen) this.#scheduleStructure(true);
+  }
+
+  showMoreStructure(): void {
+    this.structureLimit += 150;
   }
 
   toggleCommands(): void {
@@ -1434,6 +1491,40 @@ class EditorController {
     if (!this.#readOnlyOptOut && this.elementCount > LARGE_DIAGRAM_LIMIT) this.readOnly = true;
   }
 
+  #cancelStructure(): void {
+    if (this.#structureTimer === null) return;
+    if (this.#structureIsIdle && typeof cancelIdleCallback === 'function') {
+      cancelIdleCallback(this.#structureTimer);
+    } else {
+      clearTimeout(this.#structureTimer);
+    }
+    this.#structureTimer = null;
+  }
+
+  #scheduleStructure(immediate = false): void {
+    this.#cancelStructure();
+    if (immediate) {
+      this.#rebuildStructure();
+      return;
+    }
+    const run = () => {
+      this.#structureTimer = null;
+      this.#rebuildStructure();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      this.#structureIsIdle = true;
+      this.#structureTimer = requestIdleCallback(run, { timeout: 600 });
+    } else {
+      this.#structureIsIdle = false;
+      this.#structureTimer = setTimeout(run, 300) as unknown as number;
+    }
+  }
+
+  #rebuildStructure(): void {
+    if (!this.#modeler || this.overviewMode) return;
+    this.structure = buildStructure(this.#lastElements as never[]);
+  }
+
   #refresh(): void {
     if (!this.#modeler || this.overviewMode) return;
     const commandStack = getService(this.#modeler, 'commandStack');
@@ -1443,7 +1534,7 @@ class EditorController {
     // One registry snapshot feeds every consumer of this refresh.
     const all = getService<any>(this.#modeler, 'elementRegistry').getAll() as DiagramElement[];
     this.#lastElements = all;
-    this.structure = buildStructure(all as never[]);
+    this.#scheduleStructure();
     let count = 0;
     for (const element of all) if (element.parent) count += 1;
     this.elementCount = count;

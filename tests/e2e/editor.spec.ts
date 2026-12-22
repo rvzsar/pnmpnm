@@ -398,7 +398,10 @@ test('runs canvas actions from the slash menu', async ({ page }) => {
   const menu = page.getByRole('dialog', { name: 'Действия на холсте' });
   await expect(menu).toBeVisible();
   await page.getByRole('textbox', { name: 'Поиск действий на холсте' }).fill('Шлюз');
-  await page.getByRole('option', { name: /Шлюз после шага/ }).click();
+  await page
+    .getByRole('option', { name: /Исключающий шлюз/ })
+    .filter({ hasText: 'Создать' })
+    .click();
 
   await expect(menu).toHaveCount(0);
   await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);

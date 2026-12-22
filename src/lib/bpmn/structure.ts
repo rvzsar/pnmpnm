@@ -1,3 +1,8 @@
+export interface FlatStructureNode {
+  node: StructureNode;
+  depth: number;
+}
+
 export interface StructureNode {
   id: string;
   name: string;
@@ -41,4 +46,13 @@ export function buildStructure(elements: ElementLike[]): StructureNode[] {
   }
 
   return nodes;
+}
+
+export function flattenStructure(nodes: StructureNode[], depth = 0): FlatStructureNode[] {
+  const result: FlatStructureNode[] = [];
+  for (const node of nodes) {
+    result.push({ node, depth });
+    if (node.children.length) result.push(...flattenStructure(node.children, depth + 1));
+  }
+  return result;
 }

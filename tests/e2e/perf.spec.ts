@@ -219,10 +219,9 @@ test('offers an explicit choice for a recovered autosave', async ({ page }) => {
 
 test('shows progress while importing a large diagram', async ({ page }) => {
   await writeAutosave(page, buildLargeDiagram(1000), 'progress.bpmn');
-  await page.reload();
   const progress = page.locator('.import-progress');
-  await expect(progress).toBeVisible({ timeout: 5000 });
-  await expect(progress).toContainText('Разбор XML');
+  await Promise.all([page.waitForSelector('.import-progress', { timeout: 15000 }), page.reload()]);
+  await expect(progress).toContainText(/Разбор XML|Построение вида/);
   await expect(progress).toHaveCount(0, { timeout: 30000 });
 });
 

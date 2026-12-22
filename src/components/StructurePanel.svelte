@@ -1,6 +1,9 @@
 <script lang="ts">
   import { editor } from '../lib/editor/controller.svelte';
-  import type { StructureNode } from '../lib/bpmn/structure';
+  import { flattenStructure } from '../lib/bpmn/structure';
+
+  const flat = $derived(flattenStructure(editor.structure));
+  const visible = $derived(flat.slice(0, editor.structureLimit));
 </script>
 
 {#if editor.structureOpen}
@@ -9,25 +12,24 @@
       <strong>Структура</strong>
       <button onclick={() => editor.toggleStructure()} aria-label="Закрыть структуру">×</button>
     </div>
-    {#snippet branch(nodes: StructureNode[])}
-      <ul>
-        {#each nodes as node (node.id)}
-          <li>
-            <button
-              onclick={() => editor.focusQualityIssue(node.id)}
-              title={`${node.type}: ${node.id}`}
-            >
-              <span>{node.name}</span>
-              <small>{node.type.replace('bpmn:', '')}</small>
-            </button>
-            {#if node.children.length}
-              {@render branch(node.children)}
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/snippet}
-    {@render branch(editor.structure)}
+    <ul>
+      {#each visible as item (item.node.id)}
+        <li style:padding-left={item.depth * 12}>
+          <button
+            onclick={() => editor.focusQualityIssue(item.node.id)}
+            title={`${item.node.type}: ${item.node.id}`}
+          >
+            <span>{item.node.name}</span>
+            <small>{item.node.type.replace('bpmn:', '')}</small>
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if flat.length > visible.length}
+      <button class="more" onclick={() => editor.showMoreStructure()}>
+        Показать ещё ({flat.length - visible.length})
+      </button>
+    {/if}
   </nav>
 {/if}
 
@@ -95,6 +97,14 @@
   small {
     color: var(--muted);
     font-size: 10px;
+  }
+
+  button.more {
+    width: 100%;
+    padding: 6px;
+    border: 0;
+    color: var(--accent);
+    font-size: 11.5px;
   }
 
   @media (max-width: 760px) {
