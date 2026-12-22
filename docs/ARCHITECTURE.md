@@ -31,6 +31,9 @@ src/
       controller.svelte.ts      singleton state + commands (the only owner of the modeler)
       canvasOverlays.ts         quick-add chips and quality badges on the canvas
       importer.ts               worker parse -> overview decision -> SVG import pipeline
+      documentCommands.ts       local-first rename/delete/recent/recovery operations
+      searchIndex.ts            incremental cached search index
+    errors.ts                   shared error-to-message helper
     files/
       fileAccess.ts             File System Access API + fallbacks, downloads
       imageExport.ts            SVG cleaning, size parsing, SVG → PNG rasterization

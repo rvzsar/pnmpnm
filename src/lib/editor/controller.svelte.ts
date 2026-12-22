@@ -1,7 +1,7 @@
 import { EMPTY_DIAGRAM_XML } from '../bpmn/emptyDiagram';
 import { elementDescription, elementLabel, gatewayKind, isProcess, isSequenceFlow, isUserTask } from '../bpmn/labels';
 import { checkQuality, type QualityCheck } from '../bpmn/quality';
-import { searchEntries, type SearchEntry } from '../bpmn/search';
+import type { SearchEntry } from '../bpmn/search';
 import { findTemplate } from '../bpmn/templates';
 import type { Modeler } from '../bpmn/modeler';
 import { getService } from '../bpmn/service';
@@ -14,6 +14,9 @@ import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
 import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
 import { suggestNextSteps, type NextStep } from '../bpmn/nextSteps';
 import { CanvasOverlays } from './canvasOverlays';
+import { DocumentCommands } from './documentCommands';
+import { SearchIndex } from './searchIndex';
+import { message } from '../errors';
 import { LARGE_DIAGRAM_LIMIT, openXml } from './importer';
 import { updateBreadcrumbs } from '../bpmn/rootStack';
 import type { OverviewData } from '../overview/types';
@@ -23,17 +26,12 @@ import type { BpmnBusinessObject, BpmnElement } from '../bpmn/types';
 import { contentBounds } from '../minimap/geometry';
 import { downloadBlob, downloadText, openBpmnFile, saveBpmnFile } from '../files/fileAccess';
 import { cleanBpmnSvg, svgToPng } from '../files/imageExport';
-import { baseName, ensureExtension } from '../files/fileName';
+import { baseName } from '../files/fileName';
 import { describeHistory } from '../storage/historyLabels';
 import {
-  clearDocument,
-  deleteDocument,
   loadDocument,
-  loadRecentDocuments,
-  loadSnapshot,
   loadSnapshotByKey,
   loadSnapshots,
-  renameDocument,
   saveDocument,
   type RecentDocument,
   type StoredSnapshot
@@ -114,17 +112,48 @@ class EditorController {
   #paletteSearch: HTMLInputElement | null = null;
   #coachTimer: ReturnType<typeof setTimeout> | null = null;
   #overlays: CanvasOverlays | null = null;
+  #search: SearchIndex | null = null;
+  #documents = new DocumentCommands({
+    hasModeler: () => Boolean(this.#modeler),
+    getDirty: () => this.dirty,
+    getFileName: () => this.fileName,
+    getRenameValue: () => this.renameValue,
+    setFileName: (name: string) => {
+      this.fileName = name;
+    },
+    setRenaming: (value: boolean) => {
+      this.renaming = value;
+    },
+    setWelcome: (value: boolean) => {
+      this.welcomeVisible = value;
+    },
+    setDirty: (value: boolean) => {
+      this.dirty = value;
+    },
+    setError: (value: string | null) => {
+      this.error = value;
+    },
+    setLastSavedAt: (value: number | null) => {
+      this.lastSavedAt = value;
+    },
+    setRecent: (value: RecentDocument[]) => {
+      this.recent = value;
+    },
+    setRecoveryVisible: (value: boolean) => {
+      this.recoveryVisible = value;
+    },
+    clearFileHandle: () => {
+      this.#fileHandle = null;
+    },
+    importXml: (xml: string) => this.#import(xml),
+    confirm: (text: string) => window.confirm(text)
+  });
   #popupObserver: MutationObserver | null = null;
   #searchIndexTimer: ReturnType<typeof setTimeout> | null = null;
   #storageAvailable = true;
   #rootElement: DiagramElement | null = null;
   #rootStack: DiagramElement[] = [];
-  #searchEntries: SearchEntry[] = [];
-  #searchEntryMap: Map<string, SearchEntry> | null = null;
-  #searchEntriesDirty = false;
   #searchResultFrame = 0;
-  #searchCycled = false;
-  #searchIndexVersion = -1;
   #decorated = new WeakMap<Element, string>();
   #lastElements: DiagramElement[] = [];
   #viewportFrame = 0;
@@ -208,6 +237,7 @@ class EditorController {
       const { createModeler } = await import('../bpmn/modeler');
       const modeler = createModeler(container);
       this.#modeler = modeler;
+      this.#search = new SearchIndex(modeler);
       this.#overlays = new CanvasOverlays(modeler, {
         quickAppend: () => this.quickAppendTask(),
         nextStep: (action) => this.runNextStep(action),
@@ -240,7 +270,7 @@ class EditorController {
         : this.#lastElements.some((element) => Boolean(element.parent));
       this.welcomeVisible = !stored || !meaningful;
       this.inspectorOpen = this.inspectorPinned;
-      await this.#refreshRecent();
+      await this.#documents.refreshRecent();
       if (stored) {
         this.recoveryVisible = true;
         this.recoveryAt = stored.updatedAt;
@@ -303,56 +333,6 @@ class EditorController {
     }
   }
 
-  async #refreshRecent(): Promise<void> {
-    try {
-      this.recent = await loadRecentDocuments();
-    } catch {
-      // A missing history must not block editing.
-    }
-  }
-
-  async openRecent(name: string): Promise<void> {
-    if (!this.#modeler) {
-      this.error = 'Редактор ещё загружается, попробуйте снова.';
-      return;
-    }
-    if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
-    try {
-      const document = await loadSnapshot(name);
-      if (!document) {
-        this.error = 'Резервная копия не найдена.';
-        return;
-      }
-      await this.#import(document.xml);
-      this.fileName = document.name;
-      this.welcomeVisible = false;
-      this.dirty = false;
-    } catch (error) {
-      this.error = message(error);
-    }
-  }
-
-  async openDroppedFile(file: File): Promise<void> {
-    if (!this.#modeler) {
-      this.error = 'Редактор ещё загружается, попробуйте снова.';
-      return;
-    }
-    if (!/\.(bpmn|xml)$/i.test(file.name)) {
-      this.error = 'Поддерживаются файлы .bpmn и .xml.';
-      return;
-    }
-    if (this.dirty && !window.confirm('Отменить несохранённые изменения?')) return;
-    try {
-      await this.#import(await file.text());
-      this.#fileHandle = null;
-      this.fileName = file.name;
-      this.welcomeVisible = false;
-      this.dirty = false;
-    } catch (error) {
-      this.error = message(error);
-    }
-  }
-
   async loadTemplate(id: string): Promise<void> {
     const template = findTemplate(id);
     if (!template) return;
@@ -368,16 +348,15 @@ class EditorController {
   }
 
   async discardRecovery(): Promise<void> {
-    this.recoveryVisible = false;
-    try {
-      await clearDocument();
-      await this.#refreshRecent();
-      this.lastSavedAt = null;
-      await this.#import(EMPTY_DIAGRAM_XML);
-      this.welcomeVisible = true;
-    } catch (error) {
-      this.error = message(error);
-    }
+    await this.#documents.discardRecovery();
+  }
+
+  async openRecent(name: string): Promise<void> {
+    await this.#documents.openRecent(name);
+  }
+
+  async openDroppedFile(file: File): Promise<void> {
+    await this.#documents.openDropped(file);
   }
 
   dismissWelcome(): void {
@@ -762,44 +741,19 @@ class EditorController {
   }
 
   beginRename(): void {
-    this.renameValue = this.fileName;
-    this.renaming = true;
+    this.#documents.beginRename();
   }
 
   cancelRename(): void {
-    this.renaming = false;
+    this.#documents.cancelRename();
   }
 
   async commitRename(): Promise<void> {
-    const next = ensureExtension(this.renameValue.trim());
-    this.renaming = false;
-    if (!next || next === this.fileName) return;
-    try {
-      await renameDocument(this.fileName, next);
-      this.fileName = next;
-      this.error = null;
-      await this.#refreshRecent();
-    } catch (error) {
-      this.error = message(error);
-    }
+    await this.#documents.commitRename();
   }
 
   async deleteDiagram(name = this.fileName): Promise<void> {
-    if (!window.confirm(`Удалить диаграмму «${name}» из локального хранилища?`)) return;
-    try {
-      await deleteDocument(name);
-      if (name === this.fileName && this.#modeler) {
-        this.#fileHandle = null;
-        await this.#import(EMPTY_DIAGRAM_XML);
-        this.fileName = 'process.bpmn';
-        this.welcomeVisible = true;
-        this.dirty = false;
-      }
-      await this.#refreshRecent();
-      this.error = null;
-    } catch (error) {
-      this.error = message(error);
-    }
+    await this.#documents.deleteDiagram(name);
   }
 
   #showCoach(id: string, text: string): void {
@@ -854,7 +808,7 @@ class EditorController {
   }
 
   openSearch(): void {
-    if (!this.#searchEntryMap || this.#searchIndexVersion !== this.diagramVersion) {
+    if (!this.#search?.hasMap || this.#search.version !== this.diagramVersion) {
       this.#flushSearchIndex();
     }
     this.searchOpen = true;
@@ -870,17 +824,15 @@ class EditorController {
 
   setSearchQuery(query: string): void {
     this.searchQuery = query;
-    this.#syncSearchEntries();
-    this.searchResults = searchEntries(this.#searchEntries, query);
+    this.searchResults = this.#search?.query(query, this.diagramVersion) ?? [];
     this.searchIndex = 0;
-    this.#searchCycled = false;
   }
 
   advanceSearchSelection(): void {
     const count = this.searchResults.length;
     if (!count) return;
-    if (!this.#searchCycled) {
-      this.#searchCycled = true;
+    if (!this.#search!.cycled) {
+      this.#search!.cycled = true;
       this.selectSearchResult(this.searchIndex);
       return;
     }
@@ -892,7 +844,7 @@ class EditorController {
     const count = this.searchResults.length;
     if (!count) return;
     this.searchIndex = (this.searchIndex + delta + count) % count;
-    this.#searchCycled = true;
+    this.#search!.cycled = true;
   }
 
   selectSearchResult(index = this.searchIndex): void {
@@ -1037,16 +989,7 @@ class EditorController {
     });
 
     eventBus.on('elements.changed', (event: { elements: DiagramElement[] }) => {
-      if (!this.#searchEntryMap) return;
-      const registry = getService<any>(this.#modeler!, 'elementRegistry');
-      for (const element of event.elements) {
-        // Removed elements are still listed in the command's dirty set.
-        const live = registry.get(element.id) as DiagramElement | undefined;
-        const entry = live ? this.#entryFor(live) : null;
-        if (entry) this.#searchEntryMap.set(element.id, entry);
-        else this.#searchEntryMap.delete(element.id);
-      }
-      this.#searchEntriesDirty = true;
+      this.#search?.updateFromElements(event.elements);
       if (this.searchOpen) this.#scheduleSearchResults();
     });
 
@@ -1087,10 +1030,7 @@ class EditorController {
     this.#stopSimulation();
     this.status = 'loading';
     this.error = null;
-    this.#searchEntryMap = null;
-    this.#searchEntries = [];
-    this.#searchEntriesDirty = false;
-    this.#searchIndexVersion = -1;
+    this.#search?.reset();
     const previousOptOut = this.#readOnlyOptOut;
     this.readOnly = false;
     this.#readOnlyOptOut = false;
@@ -1176,10 +1116,7 @@ class EditorController {
         { ...entry, typeLabel: elementLabel(entry.type) }
       ])
     );
-    this.#searchEntryMap = entries;
-    this.#searchEntries = [...entries.values()];
-    this.#searchEntriesDirty = false;
-    this.#searchIndexVersion = this.diagramVersion;
+    this.#search?.seed([...entries.values()], this.diagramVersion);
   }
 
   async #exportXML(formatted = true): Promise<string> {
@@ -1228,7 +1165,7 @@ class EditorController {
       this.#lastAutosavedVersion = version;
       this.lastSavedAt = updatedAt;
       this.autosave = 'saved';
-      await this.#refreshRecent();
+      await this.#documents.refreshRecent();
     } catch (error) {
       this.autosave = 'error';
       this.error = message(error);
@@ -1290,11 +1227,11 @@ class EditorController {
     this.#decorateElementClasses(all);
     this.diagramVersion += 1;
     // Element events keep the map current even while the panel is closed.
-    if (this.#searchEntryMap) this.#searchIndexVersion = this.diagramVersion;
+    if (this.#search?.hasMap) this.#search.version = this.diagramVersion;
 
     // A full search rebuild is only needed after an import; edits update the
     // index incrementally through `elements.changed`.
-    if (this.searchOpen && !this.#searchEntryMap) this.#scheduleSearchIndex();
+    if (this.searchOpen && !this.#search?.hasMap) this.#scheduleSearchIndex();
   }
 
   #decorateElementClasses(all: DiagramElement[]): void {
@@ -1355,7 +1292,7 @@ class EditorController {
     if (this.#searchIndexTimer) clearTimeout(this.#searchIndexTimer);
     this.#searchIndexTimer = setTimeout(() => {
       this.#searchIndexTimer = null;
-      if (this.searchOpen) this.#refreshSearchIndex();
+      this.#search?.rebuild();
     }, 250);
   }
 
@@ -1364,46 +1301,7 @@ class EditorController {
       clearTimeout(this.#searchIndexTimer);
       this.#searchIndexTimer = null;
     }
-    this.#refreshSearchIndex();
-  }
-
-  #refreshSearchIndex(): void {
-    if (!this.#modeler || this.overviewMode) return;
-
-    const registry = getService<any>(this.#modeler, 'elementRegistry');
-    const entries = new Map<string, SearchEntry>();
-
-    for (const element of registry.getAll() as DiagramElement[]) {
-      const entry = this.#entryFor(element);
-      if (entry) entries.set(entry.id, entry);
-    }
-
-    this.#searchEntryMap = entries;
-    this.#searchEntries = [...entries.values()];
-    this.#searchEntriesDirty = false;
-    this.#searchIndexVersion = this.diagramVersion;
-    if (this.searchOpen) this.setSearchQuery(this.searchQuery);
-  }
-
-  #entryFor(element: DiagramElement): SearchEntry | null {
-    if (!element.parent || element.labelTarget) return null;
-    const businessObject = element.businessObject;
-    if (!businessObject) return null;
-
-    return {
-      id: element.id,
-      name: businessObject.name ?? '',
-      type: element.type,
-      typeLabel: elementLabel(element.type),
-      documentation: readDocumentation(businessObject)
-    };
-  }
-
-  #syncSearchEntries(): void {
-    if (!this.#searchEntriesDirty || !this.#searchEntryMap) return;
-    this.#searchEntries = [...this.#searchEntryMap.values()];
-    this.#searchEntriesDirty = false;
-    this.#searchIndexVersion = this.diagramVersion;
+    this.#search?.rebuild();
   }
 
   #scheduleSearchResults(): void {
@@ -1753,8 +1651,4 @@ function writeTheme(theme: 'light' | 'dark'): void {
   } catch {
     // The theme still applies for this session.
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

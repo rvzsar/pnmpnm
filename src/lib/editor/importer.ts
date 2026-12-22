@@ -16,6 +16,7 @@ export interface ImportHooks {
 /** Shared import pipeline: worker parse, overview decision, SVG fallback. */
 export async function openXml(xml: string, hooks: ImportHooks): Promise<void> {
   const showProgress = xml.length > 100_000;
+  const startedAt = showProgress ? Date.now() : 0;
   if (showProgress) {
     hooks.setProgress({ stage: 'Разбор XML', percent: 10 });
     await hooks.nextFrame();
@@ -40,6 +41,10 @@ export async function openXml(xml: string, hooks: ImportHooks): Promise<void> {
       }
     }
     await hooks.importXML(xml);
+    if (showProgress) {
+      const remaining = 300 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+    }
   } finally {
     if (showProgress) hooks.setProgress(null);
   }
