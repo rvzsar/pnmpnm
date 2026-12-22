@@ -37,6 +37,22 @@ function isFlowNode(element: FlowElement): boolean {
   );
 }
 
+const ROOT_TYPES = new Set([
+  'bpmn:StartEvent',
+  'bpmn:BoundaryEvent',
+  'bpmn:IntermediateCatchEvent',
+  'bpmn:AdHocSubProcess',
+  'bpmn:SubProcess',
+  'bpmn:Transaction'
+]);
+
+const TERMINAL_TYPES = new Set([
+  'bpmn:EndEvent',
+  'bpmn:BoundaryEvent',
+  'bpmn:IntermediateThrowEvent',
+  'bpmn:AdHocSubProcess'
+]);
+
 function displayName(element: FlowElement): string {
   return element.businessObject?.name || element.type.replace(/^bpmn:/, '');
 }
@@ -70,6 +86,16 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
     }
   }
 
+  // Conservative: only elements with no incoming flow and no valid entry semantics.
+  // Boundary, link catch, event subprocess and message start cases are excluded
+  // to avoid false positives on valid BPMN patterns.
+  const unreachable = nodes
+    .filter((node) => !(node.incoming?.length ?? 0) && !ROOT_TYPES.has(node.type))
+    .map((node) => node.id);
+  const deadEnds = nodes
+    .filter((node) => !(node.outgoing?.length ?? 0) && !TERMINAL_TYPES.has(node.type))
+    .map((node) => node.id);
+
   const gatewayHint = findGatewayMismatch(nodes);
 
   return [
@@ -88,6 +114,18 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
       ok: !gatewayHint,
       hint: gatewayHint?.hint,
       elementId: gatewayHint?.elementId
+    },
+    {
+      id: 'reachable',
+      label: 'Все элементы достижимы',
+      ok: unreachable.length === 0,
+      elementIds: unreachable
+    },
+    {
+      id: 'continues',
+      label: 'Нет тупиковых элементов',
+      ok: deadEnds.length === 0,
+      elementIds: deadEnds
     }
   ];
 }

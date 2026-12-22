@@ -17,6 +17,7 @@ import { CanvasOverlays } from './canvasOverlays';
 import { DocumentCommands } from './documentCommands';
 import { SearchIndex } from './searchIndex';
 import { message } from '../errors';
+import { processToMarkdown, type DescriptionNode } from '../bpmn/description';
 import { LARGE_DIAGRAM_LIMIT, openXml } from './importer';
 import { updateBreadcrumbs } from '../bpmn/rootStack';
 import type { OverviewData } from '../overview/types';
@@ -177,6 +178,7 @@ class EditorController {
   } = { version: -1, bounds: null, shapes: [], edges: [] };
 
   selection = $state<SelectionSnapshot | null>(null);
+  selectionCount = $state(0);
   canUndo = $state(false);
   canRedo = $state(false);
   dirty = $state(false);
@@ -398,6 +400,51 @@ class EditorController {
     }
   }
 
+  exportDescription(): void {
+    if (!this.#modeler || this.overviewMode) {
+      this.error = 'Описание доступно в режиме редактирования.';
+      return;
+    }
+    const root = getService<any>(this.#modeler, 'canvas').getRootElement();
+    const nodes: DescriptionNode[] = (this.#lastElements as DiagramElement[])
+      .filter(
+        (element) =>
+          element.parent &&
+          !element.labelTarget &&
+          rootOf(element) === root &&
+          element.type.startsWith('bpmn:') &&
+          !['bpmn:SequenceFlow', 'bpmn:MessageFlow', 'bpmn:Association', 'bpmn:Participant', 'bpmn:Lane'].includes(element.type)
+      )
+      .map((element) => {
+        const bo = element.businessObject as BpmnBusinessObject & {
+          default?: { id?: string };
+          incoming?: Array<{ id?: string }>;
+          outgoing?: Array<{ id?: string }>;
+          documentation?: Array<{ text?: string }>;
+        };
+        const parent = element.parent as DiagramElement | undefined;
+        return {
+          id: element.id,
+          name: bo.name,
+          type: element.type,
+          documentation: bo.documentation?.map((entry) => entry.text ?? '').filter(Boolean).join('\n'),
+          incoming: (bo.incoming ?? []).map((flow) => flow.id ?? '').filter(Boolean),
+          outgoing: (bo.outgoing ?? []).map((flow) => flow.id ?? '').filter(Boolean),
+          default: bo.default?.id,
+          role:
+            parent?.type === 'bpmn:Lane'
+              ? ((parent.businessObject as BpmnBusinessObject).name ?? '')
+              : undefined
+        };
+      });
+    downloadText(
+      processToMarkdown(nodes, this.fileName),
+      `${baseName(this.fileName)}.md`,
+      'text/markdown'
+    );
+    this.error = null;
+  }
+
   async exportSvg(): Promise<void> {
     if (this.overviewMode) {
       if (!this.overview) return;
@@ -614,6 +661,53 @@ class EditorController {
         this.labelBranches();
         break;
     }
+  }
+
+  alignSelection(alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'): void {
+    const elements = this.#alignedSelection(2);
+    if (!elements) return;
+    const boxes = elements.map((element) => ({
+      x: element.x ?? 0,
+      y: element.y ?? 0,
+      width: element.width ?? 0,
+      height: element.height ?? 0
+    }));
+    const values: Record<string, number> = {
+      left: Math.min(...boxes.map((box) => box.x)),
+      right: Math.max(...boxes.map((box) => box.x + box.width)),
+      top: Math.min(...boxes.map((box) => box.y)),
+      bottom: Math.max(...boxes.map((box) => box.y + box.height)),
+      center:
+        boxes.reduce((sum, box) => sum + box.x + box.width / 2, 0) / boxes.length,
+      middle:
+        boxes.reduce((sum, box) => sum + box.y + box.height / 2, 0) / boxes.length
+    };
+    this.#modeling().alignElements(elements, { [alignment]: values[alignment] });
+  }
+
+  distributeSelection(axis: 'x' | 'y'): void {
+    const elements = this.#alignedSelection(3);
+    if (elements) {
+      this.#modeling().distributeElements([elements], axis, axis === 'x' ? 'width' : 'height');
+    }
+  }
+
+  #alignedSelection(minimum: number): DiagramElement[] | null {
+    if (!this.#modeler || this.readOnly || this.simulationActive || this.overviewMode) return null;
+    const selected = getService<any>(this.#modeler, 'selection').get() as DiagramElement[];
+    if (selected.length < minimum) return null;
+    const parent = selected[0].parent;
+    if (
+      selected.some(
+        (element) =>
+          element.parent !== parent ||
+          element.type === 'bpmn:BoundaryEvent' ||
+          (element as { waypoints?: unknown }).waypoints
+      )
+    ) {
+      return null;
+    }
+    return selected;
   }
 
   straightenConnection(): void {
@@ -1016,6 +1110,7 @@ class EditorController {
     eventBus.on('selection.changed', (event: { newSelection: BpmnElement[] }) => {
       const element = event.newSelection[0] ?? null;
       this.#selected = element;
+      this.selectionCount = event.newSelection.length;
       this.selection = element ? this.#snapshot(element) : null;
       if (!element) {
         this.quality = checkQuality(this.#lastElements);

@@ -8,15 +8,25 @@
 
   let exportOpen = $state(false);
   let exportWrap = $state<HTMLDivElement>();
+  let alignOpen = $state(false);
+  let alignWrap = $state<HTMLDivElement>();
+  let distributeOpen = $state(false);
+  let distributeWrap = $state<HTMLDivElement>();
 
   $effect(() => {
-    if (!exportOpen) return;
+    if (!exportOpen && !alignOpen && !distributeOpen) return;
 
     const onPointerDown = (event: PointerEvent) => {
       if (exportWrap && !exportWrap.contains(event.target as Node)) exportOpen = false;
+      if (alignWrap && !alignWrap.contains(event.target as Node)) alignOpen = false;
+      if (distributeWrap && !distributeWrap.contains(event.target as Node)) distributeOpen = false;
     };
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') exportOpen = false;
+      if (event.key === 'Escape') {
+        exportOpen = false;
+        alignOpen = false;
+        distributeOpen = false;
+      }
     };
 
     document.addEventListener('pointerdown', onPointerDown);
@@ -29,6 +39,8 @@
 
   function exportAs(format: 'svg' | 'png'): void {
     exportOpen = false;
+    alignOpen = false;
+    distributeOpen = false;
     if (format === 'svg') void editor.exportSvg();
     else void editor.exportPng();
   }
@@ -89,6 +101,70 @@
   <div class="group">
     <button onclick={() => editor.undo()} title="Отменить" disabled={!editor.canUndo || editor.simulationActive || editor.readOnly}>Отменить</button>
     <button onclick={() => editor.redo()} title="Повторить" disabled={!editor.canRedo || editor.simulationActive || editor.readOnly}>Повторить</button>
+    <div class="export" bind:this={alignWrap}>
+      <button
+        onclick={() => (alignOpen = !alignOpen)}
+        title="Выровнять выделенные элементы"
+        disabled={editor.selectionCount < 2 || editor.simulationActive || editor.readOnly}
+      >
+        Выровнять
+      </button>
+      {#if alignOpen}
+        <div class="menu" role="menu" aria-label="Выравнивание">
+          {#each [
+            { id: 'left', label: 'По левому краю' },
+            { id: 'center', label: 'По центру' },
+            { id: 'right', label: 'По правому краю' },
+            { id: 'top', label: 'По верхнему краю' },
+            { id: 'middle', label: 'По середине' },
+            { id: 'bottom', label: 'По нижнему краю' }
+          ] as mode (mode.id)}
+            <button
+              role="menuitem"
+              onclick={() => {
+                editor.alignSelection(mode.id as 'left');
+                alignOpen = false;
+              }}
+            >
+              {mode.label}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+
+    <div class="export" bind:this={distributeWrap}>
+      <button
+        onclick={() => (distributeOpen = !distributeOpen)}
+        title="Распределить выделенные элементы"
+        disabled={editor.selectionCount < 3 || editor.simulationActive || editor.readOnly}
+      >
+        Распределить
+      </button>
+      {#if distributeOpen}
+        <div class="menu" role="menu" aria-label="Распределение">
+          <button
+            role="menuitem"
+            onclick={() => {
+              editor.distributeSelection('x');
+              distributeOpen = false;
+            }}
+          >
+            По горизонтали
+          </button>
+          <button
+            role="menuitem"
+            onclick={() => {
+              editor.distributeSelection('y');
+              distributeOpen = false;
+            }}
+          >
+            По вертикали
+          </button>
+        </div>
+      {/if}
+    </div>
+
     <button
       class="simulation"
       class:active={editor.simulationActive}

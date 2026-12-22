@@ -128,4 +128,22 @@ describe('checkQuality', () => {
 
     expect(checks.find((check) => check.id === 'connected')?.elementId).toBe('Orphan');
   });
+
+  it('flags unreachable and dead-end elements conservatively', () => {
+    const start = node('Start', 'bpmn:StartEvent');
+    const task = node('Task', 'bpmn:Task');
+    const end = node('End', 'bpmn:EndEvent');
+    const orphan = node('Orphan', 'bpmn:Task');
+    connect(start, task);
+    connect(task, end);
+
+    const checks = checkQuality([start, task, end, orphan] as never[]);
+    const reachable = checks.find((check) => check.id === 'reachable');
+    const continues = checks.find((check) => check.id === 'continues');
+
+    expect(reachable?.ok).toBe(false);
+    expect(reachable?.elementIds).toContain('Orphan');
+    expect(continues?.elementIds).toContain('Orphan');
+  });
+
 });

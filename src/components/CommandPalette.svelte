@@ -93,6 +93,7 @@
     { id: 'fit', label: 'Показать всю диаграмму', hint: 'Fit', group: 'Действия', synonyms: '', run: () => editor.fit() },
     { id: 'theme', label: 'Сменить тему', hint: 'Тема', group: 'Действия', synonyms: '', run: () => editor.toggleTheme() },
     { id: 'sim', label: 'Симуляция токенов', hint: 'Симуляция', group: 'Действия', synonyms: '', run: () => editor.toggleSimulation() },
+    { id: 'description', label: 'Описание процесса (Markdown)', hint: 'Экспорт', group: 'Действия', synonyms: 'текст описание чеклист markdown', run: () => editor.exportDescription() },
     { id: 'svg', label: 'Экспорт SVG', hint: 'Экспорт', group: 'Действия', synonyms: '', run: () => void editor.exportSvg() },
     { id: 'png', label: 'Экспорт PNG', hint: 'Экспорт', group: 'Действия', synonyms: '', run: () => void editor.exportPng() },
     { id: 'tour', label: 'Показать подсказки', hint: 'Тур', group: 'Действия', synonyms: '', run: () => editor.startTour() }

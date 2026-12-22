@@ -52,7 +52,7 @@ test('onboards from a template with a simple palette and a quality checklist', a
     await page.locator('.djs-container').click({ position: { x: 1000, y: 650 }, force: true });
   }
   await expect(page.getByText('Качество схемы')).toBeVisible();
-  await expect(page.locator('.checks li.ok')).toHaveCount(4);
+  await expect(page.locator('.checks li.ok')).toHaveCount(6);
 });
 
 test('auto-names newly created elements', async ({ page }) => {
@@ -490,4 +490,29 @@ test('creates and replaces nodes from Ctrl+K with Russian synonyms', async ({ pa
     .filter({ hasText: 'Заменить на' })
     .click();
   await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
+});
+
+test('aligns multiple selected elements', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  await page.locator('[data-element-id="Task_1"]').click();
+  await page.locator('[data-element-id="Task_2"]').click({ modifiers: ['Shift'] });
+  await page.getByRole('button', { name: 'Выровнять' }).click();
+  await page.getByRole('menuitem', { name: 'По верхнему краю' }).click();
+
+  const first = await page.locator('[data-element-id="Task_1"]').boundingBox();
+  const second = await page.locator('[data-element-id="Task_2"]').boundingBox();
+  expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
+});
+
+test('exports a process description as Markdown', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Поиск команд' }).fill('описание процесса');
+  const download = page.waitForEvent('download');
+  await page.getByRole('option', { name: /Описание процесса/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.md$/);
 });
