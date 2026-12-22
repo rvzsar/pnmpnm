@@ -543,16 +543,18 @@ test('shows a visual diff of two BPMN files', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Визуальный diff диаграмм' });
   await expect(dialog).toBeVisible();
   const inputs = dialog.locator('input[type="file"]');
-  await inputs.nth(0).setInputFiles({
-    name: 'before.bpmn',
-    mimeType: 'application/xml',
-    buffer: new TextEncoder().encode(xml(''))
-  });
-  await inputs.nth(1).setInputFiles({
-    name: 'after.bpmn',
-    mimeType: 'application/xml',
-    buffer: new TextEncoder().encode(xml('<bpmn:task id="T" name="Шаг"/>'))
-  });
+  await inputs.nth(0).evaluate((input, text) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'before.bpmn', { type: 'application/xml' }));
+    (input as HTMLInputElement).files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, xml(''));
+  await inputs.nth(1).evaluate((input, text) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([text], 'after.bpmn', { type: 'application/xml' }));
+    (input as HTMLInputElement).files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, xml('<bpmn:task id="T" name="Шаг"/>'));
   await dialog.getByRole('button', { name: 'Сравнить' }).click();
 
   await expect(dialog).toContainText('Добавлено: 1');
