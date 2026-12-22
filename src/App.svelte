@@ -8,6 +8,7 @@
   import CommandPalette from './components/CommandPalette.svelte';
   import SnapshotHistory from './components/SnapshotHistory.svelte';
   import CanvasMenu from './components/CanvasMenu.svelte';
+  import DiffDialog from './components/DiffDialog.svelte';
   import { editor } from './lib/editor/controller.svelte';
 
   let helpOpen = $state(false);
@@ -114,3 +115,4 @@
 <CommandPalette />
 <SnapshotHistory />
 <CanvasMenu />
+<DiffDialog />

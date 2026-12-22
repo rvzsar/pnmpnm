@@ -35,6 +35,8 @@ src/
       searchIndex.ts            incremental cached search index
       insertOnFlow.ts           atomic insert-step-into-flow command module
       description.ts            stable Markdown linearization of the process graph
+    overview/
+      diff.ts                   added/removed/changed comparison of two parsed diagrams
     errors.ts                   shared error-to-message helper
     files/
       fileAccess.ts             File System Access API + fallbacks, downloads

@@ -198,6 +198,18 @@ button:disabled { cursor: default; opacity: 0.45; }
   color: var(--accent-contrast);
 }
 
+[data-theme] .bjs-container:not(.simulation) .bpmn-diff-added .djs-visual > rect,
+[data-theme] .bjs-container:not(.simulation) .bpmn-diff-added .djs-visual > path {
+  stroke: #16a34a !important;
+  stroke-width: 3 !important;
+}
+
+[data-theme] .bjs-container:not(.simulation) .bpmn-diff-changed .djs-visual > rect,
+[data-theme] .bjs-container:not(.simulation) .bpmn-diff-changed .djs-visual > path {
+  stroke: #f59e0b !important;
+  stroke-width: 3 !important;
+}
+
 .djs-container .djs-overlay-container { z-index: 10; }
 .djs-container .djs-context-pad { z-index: 5; }
 

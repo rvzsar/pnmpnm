@@ -7,6 +7,7 @@
   import RecoveryNotice from './RecoveryNotice.svelte';
   import ImportProgress from './ImportProgress.svelte';
   import CoachMark from './CoachMark.svelte';
+  import StructurePanel from './StructurePanel.svelte';
   import SearchPanel from './SearchPanel.svelte';
   import WelcomeOverlay from './WelcomeOverlay.svelte';
 
@@ -91,6 +92,7 @@
 
   <ImportProgress />
   <CoachMark />
+  <StructurePanel />
   <RecoveryNotice />
 
   {#if !editor.overviewMode}

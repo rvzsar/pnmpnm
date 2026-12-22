@@ -181,6 +181,7 @@
     <span class="zoom">{zoomLabel}</span>
     <button onclick={() => editor.zoomIn()} title="Увеличить масштаб" aria-label="Увеличить масштаб">+</button>
     <button onclick={() => editor.fit()} title="Вписать в экран">Вписать</button>
+    <button onclick={() => editor.toggleStructure()} title="Структура процесса">Структура</button>
     <button
       class="theme"
       onclick={() => editor.toggleTheme()}

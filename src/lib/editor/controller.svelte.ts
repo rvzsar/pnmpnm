@@ -17,6 +17,10 @@ import { CanvasOverlays } from './canvasOverlays';
 import { DocumentCommands } from './documentCommands';
 import { SearchIndex } from './searchIndex';
 import { message } from '../errors';
+import { buildStructure, type StructureNode } from '../bpmn/structure';
+import { diffOverviews, type DiffSummary } from '../overview/diff';
+import { buildOverview } from '../overview/build';
+import { parseXmlInMain } from '../bpmn/parseXmlInMain';
 import { processToMarkdown, type DescriptionNode } from '../bpmn/description';
 import { LARGE_DIAGRAM_LIMIT, openXml } from './importer';
 import { updateBreadcrumbs } from '../bpmn/rootStack';
@@ -179,6 +183,11 @@ class EditorController {
 
   selection = $state<SelectionSnapshot | null>(null);
   selectionCount = $state(0);
+  structureOpen = $state(false);
+  diffOpen = $state(false);
+  diff = $state.raw<DiffSummary | null>(null);
+  #diffIds: string[] = [];
+  structure = $state.raw<StructureNode[]>([]);
   canUndo = $state(false);
   canRedo = $state(false);
   dirty = $state(false);
@@ -284,6 +293,7 @@ class EditorController {
   }
 
   destroy(): void {
+    this.#clearDiffHighlight();
     if (this.#coachTimer) clearTimeout(this.#coachTimer);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     if (this.#idleAutosave !== null) cancelIdleCallback(this.#idleAutosave);
@@ -949,12 +959,68 @@ class EditorController {
     writeInspectorPreference(this.inspectorPinned);
   }
 
+  toggleStructure(): void {
+    this.structureOpen = !this.structureOpen;
+  }
+
   toggleCommands(): void {
     this.commandOpen = !this.commandOpen;
   }
 
   closeCommands(): void {
     this.commandOpen = false;
+  }
+
+  openDiff(): void {
+    this.diffOpen = true;
+  }
+
+  closeDiff(): void {
+    this.diffOpen = false;
+    this.#clearDiffHighlight();
+  }
+
+  async runDiff(beforeXml: string, afterXml: string): Promise<void> {
+    this.error = null;
+    try {
+      const parse = (xml: string) =>
+        xml.length > 250_000 ? this.#parseXML(xml) : parseXmlInMain(xml);
+      const [beforeGraph, afterGraph] = await Promise.all([parse(beforeXml), parse(afterXml)]);
+      if (!beforeGraph || !afterGraph) {
+        this.error = 'Не удалось разобрать один из файлов.';
+        return;
+      }
+      this.#clearDiffHighlight();
+      this.diff = diffOverviews(buildOverview(beforeGraph), buildOverview(afterGraph));
+      this.diffOpen = true;
+
+      const changed = new Set(
+        this.diff.entries.filter((entry) => entry.kind !== 'removed').map((entry) => entry.id)
+      );
+      if (this.#modeler) {
+        const registry = getService<any>(this.#modeler, 'elementRegistry');
+        for (const id of changed) {
+          const element = registry.get(id) as DiagramElement | undefined;
+          const gfx = element?.gfx;
+          if (!gfx?.classList) continue;
+          const kind = this.diff.entries.find((entry) => entry.id === id)?.kind;
+          gfx.classList.add(kind === 'added' ? 'bpmn-diff-added' : 'bpmn-diff-changed');
+          this.#diffIds.push(id);
+        }
+      }
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  #clearDiffHighlight(): void {
+    if (!this.#modeler) return;
+    const registry = getService<any>(this.#modeler, 'elementRegistry');
+    for (const id of this.#diffIds) {
+      const gfx = (registry.get(id) as DiagramElement | undefined)?.gfx;
+      gfx?.classList?.remove('bpmn-diff-added', 'bpmn-diff-changed');
+    }
+    this.#diffIds = [];
   }
 
   openSearch(): void {
@@ -1186,6 +1252,9 @@ class EditorController {
     this.readOnly = false;
     this.#readOnlyOptOut = false;
     this.#overlays?.clear();
+    this.#clearDiffHighlight();
+    this.diff = null;
+    this.diffOpen = false;
     if (!this.inspectorPinned) this.inspectorOpen = false;
     try {
       await this.#openXml(xml);
@@ -1258,6 +1327,13 @@ class EditorController {
     this.readOnly = true;
     this.#readOnlyOptOut = false;
     this.elementCount = overview.entries.length;
+    this.structure = buildStructure(
+      overview.entries.map((entry) => ({
+        id: entry.id,
+        type: entry.type,
+        businessObject: { name: entry.name }
+      })) as never[]
+    );
     this.#overviewQuality = checkQuality(overview.quality as never[]);
     this.quality = this.#overviewQuality;
     this.diagramVersion += 1;
@@ -1367,6 +1443,7 @@ class EditorController {
     // One registry snapshot feeds every consumer of this refresh.
     const all = getService<any>(this.#modeler, 'elementRegistry').getAll() as DiagramElement[];
     this.#lastElements = all;
+    this.structure = buildStructure(all as never[]);
     let count = 0;
     for (const element of all) if (element.parent) count += 1;
     this.elementCount = count;

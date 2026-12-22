@@ -516,3 +516,45 @@ test('exports a process description as Markdown', async ({ page }) => {
   await page.getByRole('option', { name: /Описание процесса/ }).click();
   expect((await download).suggestedFilename()).toMatch(/\.md$/);
 });
+
+test('navigates the process structure tree', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+
+  await page.getByRole('button', { name: 'Структура' }).click();
+  const tree = page.getByRole('navigation', { name: 'Структура процесса' });
+  await expect(tree).toBeVisible();
+  await tree.getByRole('button', { name: /Согласовать/ }).click();
+  await expect(page.locator('.panel input[type="text"]').first()).toHaveValue('Согласовать');
+});
+
+test('shows a visual diff of two BPMN files', async ({ page }) => {
+  const xml = (extra: string) =>
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D">' +
+    '<bpmn:process id="P"><bpmn:startEvent id="S"/>' + extra +
+    '<bpmn:endEvent id="E"/></bpmn:process></bpmn:definitions>';
+
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: 'Поиск команд' }).fill('diff');
+  await page.getByRole('option', { name: /Визуальный diff/ }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Визуальный diff диаграмм' });
+  await expect(dialog).toBeVisible();
+  const inputs = dialog.locator('input[type="file"]');
+  await inputs.nth(0).setInputFiles({
+    name: 'before.bpmn',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(xml(''))
+  });
+  await inputs.nth(1).setInputFiles({
+    name: 'after.bpmn',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(xml('<bpmn:task id="T" name="Шаг"/>'))
+  });
+  await dialog.getByRole('button', { name: 'Сравнить' }).click();
+
+  await expect(dialog).toContainText('Добавлено: 1');
+  await expect(dialog).toContainText('Шаг');
+});
