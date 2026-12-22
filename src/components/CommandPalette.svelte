@@ -6,23 +6,109 @@
     id: string;
     label: string;
     hint: string;
+    group: 'Создать' | 'Заменить на' | 'Действия';
+    synonyms: string;
     run: () => void;
   }
 
-  const commands: Command[] = [
-    { id: 'new', label: 'Новая диаграмма', hint: 'Ctrl+N', run: () => void editor.newDiagram() },
-    { id: 'open', label: 'Открыть файл', hint: 'Ctrl+O', run: () => void editor.open() },
-    { id: 'save', label: 'Сохранить', hint: 'Ctrl+S', run: () => void editor.save() },
-    { id: 'rename', label: 'Переименовать диаграмму', hint: 'Имя', run: () => editor.beginRename() },
-    { id: 'delete', label: 'Удалить диаграмму', hint: 'Удалить', run: () => void editor.deleteDiagram() },
-    { id: 'search', label: 'Поиск по диаграмме', hint: 'Ctrl+F', run: () => editor.openSearch() },
-    { id: 'fit', label: 'Показать всю диаграмму', hint: 'Fit', run: () => editor.fit() },
-    { id: 'theme', label: 'Сменить тему', hint: 'Тема', run: () => editor.toggleTheme() },
-    { id: 'sim', label: 'Симуляция токенов', hint: 'Симуляция', run: () => editor.toggleSimulation() },
-    { id: 'svg', label: 'Экспорт SVG', hint: 'Экспорт', run: () => void editor.exportSvg() },
-    { id: 'png', label: 'Экспорт PNG', hint: 'Экспорт', run: () => void editor.exportPng() },
-    { id: 'tour', label: 'Показать подсказки', hint: 'Тур', run: () => editor.startTour() }
+  const nodeTypes = [
+    { id: 'task', label: 'Задача', type: 'bpmn:Task', synonyms: 'таск task' },
+    {
+      id: 'user-task',
+      label: 'Пользовательская задача',
+      type: 'bpmn:UserTask',
+      synonyms: 'юзер таск user task исполнитель'
+    },
+    {
+      id: 'gateway',
+      label: 'Исключающий шлюз',
+      type: 'bpmn:ExclusiveGateway',
+      synonyms: 'шлюз gateway развилка XOR исключающий'
+    },
+    {
+      id: 'parallel',
+      label: 'Параллельный шлюз',
+      type: 'bpmn:ParallelGateway',
+      synonyms: 'шлюз gateway AND параллельный'
+    },
+    {
+      id: 'inclusive',
+      label: 'Шлюз по условиям',
+      type: 'bpmn:InclusiveGateway',
+      synonyms: 'шлюз gateway OR inclusive по условиям'
+    },
+    { id: 'subprocess', label: 'Подпроцесс', type: 'bpmn:SubProcess', synonyms: 'sub process' },
+    {
+      id: 'start',
+      label: 'Стартовое событие',
+      type: 'bpmn:StartEvent',
+      synonyms: 'старт start событие event'
+    },
+    {
+      id: 'end',
+      label: 'Конечное событие',
+      type: 'bpmn:EndEvent',
+      synonyms: 'финиш end событие event'
+    }
   ];
+
+  const commands = $derived<Command[]>([
+    ...(editor.selection?.isSequenceFlow
+      ? [
+          {
+            id: 'insert',
+            label: 'Вставить шаг в поток',
+            hint: 'Вставить',
+            group: 'Создать' as const,
+            synonyms: 'вставить шаг task задача поток flow',
+            run: () => editor.insertIntoFlow()
+          }
+        ]
+      : [
+          ...nodeTypes.map((node) => ({
+            id: `create-${node.id}`,
+            label: node.label,
+            hint: 'Создать',
+            group: 'Создать' as const,
+            synonyms: `создать добавить ${node.synonyms}`,
+            run: () => editor.createNode(node.type)
+          })),
+          ...(editor.selection
+            ? nodeTypes.map((node) => ({
+                id: `replace-${node.id}`,
+                label: node.label,
+                hint: 'Заменить',
+                group: 'Заменить на' as const,
+                synonyms: `заменить сменить тип ${node.synonyms}`,
+                run: () => editor.replaceSelected(node.type)
+              }))
+            : [])
+        ]),
+    { id: 'new', label: 'Новая диаграмма', hint: 'Ctrl+N', group: 'Действия', synonyms: '', run: () => void editor.newDiagram() },
+    { id: 'open', label: 'Открыть файл', hint: 'Ctrl+O', group: 'Действия', synonyms: '', run: () => void editor.open() },
+    { id: 'save', label: 'Сохранить', hint: 'Ctrl+S', group: 'Действия', synonyms: '', run: () => void editor.save() },
+    { id: 'rename', label: 'Переименовать диаграмму', hint: 'Имя', group: 'Действия', synonyms: '', run: () => editor.beginRename() },
+    { id: 'delete', label: 'Удалить диаграмму', hint: 'Удалить', group: 'Действия', synonyms: '', run: () => void editor.deleteDiagram() },
+    { id: 'search', label: 'Поиск по диаграмме', hint: 'Ctrl+F', group: 'Действия', synonyms: '', run: () => editor.openSearch() },
+    { id: 'fit', label: 'Показать всю диаграмму', hint: 'Fit', group: 'Действия', synonyms: '', run: () => editor.fit() },
+    { id: 'theme', label: 'Сменить тему', hint: 'Тема', group: 'Действия', synonyms: '', run: () => editor.toggleTheme() },
+    { id: 'sim', label: 'Симуляция токенов', hint: 'Симуляция', group: 'Действия', synonyms: '', run: () => editor.toggleSimulation() },
+    { id: 'svg', label: 'Экспорт SVG', hint: 'Экспорт', group: 'Действия', synonyms: '', run: () => void editor.exportSvg() },
+    { id: 'png', label: 'Экспорт PNG', hint: 'Экспорт', group: 'Действия', synonyms: '', run: () => void editor.exportPng() },
+    { id: 'tour', label: 'Показать подсказки', hint: 'Тур', group: 'Действия', synonyms: '', run: () => editor.startTour() }
+  ]);
+
+  function matches(command: Command, needle: string): boolean {
+    if (!needle) return true;
+    const text = `${command.label} ${command.hint} ${command.group} ${command.synonyms}`.toLowerCase();
+    if (text.includes(needle)) return true;
+    let position = 0;
+    for (const char of text) {
+      if (char === needle[position]) position += 1;
+      if (position === needle.length) return true;
+    }
+    return false;
+  }
 
   let query = $state('');
   let index = $state(0);
@@ -34,12 +120,7 @@
     }
   });
 
-  const results = $derived(
-    commands.filter((command) => {
-      const needle = query.trim().toLowerCase();
-      return !needle || (command.label + ' ' + command.hint).toLowerCase().includes(needle);
-    })
-  );
+  const results = $derived(commands.filter((command) => matches(command, query.trim().toLowerCase())));
 
   function run(command: Command): void {
     editor.closeCommands();
@@ -91,7 +172,7 @@
                 onclick={() => run(command)}
               >
                 <span>{command.label}</span>
-                <small>{command.hint}</small>
+                <small>{command.group} · {command.hint}</small>
               </button>
             </li>
           {/each}

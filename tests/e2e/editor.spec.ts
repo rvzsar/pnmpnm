@@ -470,3 +470,24 @@ test('inserts a step into a selected flow and undoes it in one step', async ({ p
   await page.getByRole('button', { name: 'Отменить' }).click();
   await expect(page.locator('.djs-element')).toHaveCount(before);
 });
+
+test('creates and replaces nodes from Ctrl+K with Russian synonyms', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Согласование заявки/ }).click();
+  await page.locator('[data-element-id="Task_1"]').click();
+
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox', { name: 'Поиск команд' });
+  await search.fill('юзер таск');
+  await page.getByRole('option', { name: /Пользовательская задача/ }).first().click();
+  await expect(page.locator('.panel .badge')).toContainText('Пользовательская задача');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await search.fill('шлюз исключающий');
+  await page
+    .getByRole('option', { name: /Исключающий шлюз/ })
+    .filter({ hasText: 'Заменить на' })
+    .click();
+  await expect(page.locator('.panel .badge')).toContainText(/шлюз/i);
+});

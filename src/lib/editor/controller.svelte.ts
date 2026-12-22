@@ -547,6 +547,42 @@ class EditorController {
     }
   }
 
+  createNode(type: string): void {
+    if (!this.#modeler || this.readOnly || this.simulationActive || this.overviewMode) return;
+    if (this.#selected?.type.endsWith('SequenceFlow')) {
+      this.insertIntoFlow();
+      return;
+    }
+    if (this.#selected) {
+      this.#appendShape(type);
+      return;
+    }
+    try {
+      const viewbox = getService<any>(this.#modeler, 'canvas').viewbox();
+      const shape = getService<any>(this.#modeler, 'elementFactory').createShape({ type });
+      shape.businessObject.name = this.#suggestName(type);
+      const created = this.#modeling().createShape(
+        shape,
+        { x: viewbox.x + viewbox.width / 2, y: viewbox.y + viewbox.height / 2 },
+        this.#rootElement
+      );
+      if (created) getService<any>(this.#modeler, 'selection').select(created);
+    } catch {
+      // Cannot create in this context; leave the canvas unchanged.
+    }
+  }
+
+  replaceSelected(type: string): void {
+    const element = this.#selected;
+    if (!element || !this.#modeler || this.readOnly || this.simulationActive || this.overviewMode) return;
+    if (element.type === type) return;
+    const next = getService<any>(this.#modeler, 'bpmnReplace').replaceElement(element, { type });
+    if (next) {
+      this.#selected = next;
+      this.selection = this.#snapshot(next);
+    }
+  }
+
   quickAppendTask(): void {
     this.#appendShape('bpmn:Task');
   }
