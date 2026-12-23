@@ -1,4 +1,7 @@
 import type { BpmnElement } from './types';
+import type { ProcessGraph } from '../processGraph/types';
+import { analyzeReachability } from '../processGraph/reachability';
+import { buildIndex } from '../processGraph';
 
 export interface QualityCheck {
   id: string;
@@ -57,7 +60,7 @@ function displayName(element: FlowElement): string {
   return element.businessObject?.name || element.type.replace(/^bpmn:/, '');
 }
 
-export function checkQuality(elements: FlowElement[]): QualityCheck[] {
+export function checkQuality(elements: FlowElement[], graph?: ProcessGraph): QualityCheck[] {
   const nodes: FlowElement[] = [];
   let hasStart = false;
   let hasEnd = false;
@@ -89,12 +92,15 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
   // Conservative: only elements with no incoming flow and no valid entry semantics.
   // Boundary, link catch, event subprocess and message start cases are excluded
   // to avoid false positives on valid BPMN patterns.
-  const unreachable = nodes
-    .filter((node) => !(node.incoming?.length ?? 0) && !ROOT_TYPES.has(node.type))
-    .map((node) => node.id);
-  const deadEnds = nodes
-    .filter((node) => !(node.outgoing?.length ?? 0) && !TERMINAL_TYPES.has(node.type))
-    .map((node) => node.id);
+  const reachability = graph ? analyzeReachability(buildIndex(graph)) : undefined;
+  const unreachable = reachability
+    ? reachability.unreachable
+    : nodes.filter((node) => !(node.incoming?.length ?? 0) && !ROOT_TYPES.has(node.type)).map((node) => node.id);
+  const deadEnds = new Set(nodes
+    .filter((node) => !(node.outgoing?.length ?? 0) && !TERMINAL_TYPES.has(node.type) &&
+      !(node.type === 'bpmn:SubProcess' && node.businessObject?.triggeredByEvent))
+    .map((node) => node.id));
+  for (const id of reachability?.noPathToEnd ?? []) deadEnds.add(id);
 
   const gatewayHint = findGatewayMismatch(nodes);
 
@@ -119,13 +125,14 @@ export function checkQuality(elements: FlowElement[]): QualityCheck[] {
       id: 'reachable',
       label: 'Все элементы достижимы',
       ok: unreachable.length === 0,
+      hint: reachability?.diagnostics.length ? reachability.diagnostics.join(' · ') : undefined,
       elementIds: unreachable
     },
     {
       id: 'continues',
       label: 'Нет тупиковых элементов',
-      ok: deadEnds.length === 0,
-      elementIds: deadEnds
+      ok: deadEnds.size === 0,
+      elementIds: [...deadEnds]
     }
   ];
 }

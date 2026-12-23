@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkQuality } from './quality';
+import type { ProcessGraph } from '../processGraph/types';
 
 interface MockNode {
   id: string;
@@ -146,4 +147,30 @@ describe('checkQuality', () => {
     expect(continues?.elementIds).toContain('Orphan');
   });
 
+});
+
+
+describe('checkQuality with semantic process graph', () => {
+  it('uses scoped sequence reachability and reports the missing-start fallback', () => {
+    const graph: ProcessGraph = {
+      version: 1,
+      rootIds: ['P'],
+      issues: [],
+      edges: [],
+      nodes: [
+        { id: 'P', type: 'bpmn:Process', kind: 'process', name: '', documentation: '', laneIds: [], incoming: [], outgoing: [], eventDefinitions: [] },
+        { id: 'Task', type: 'bpmn:Task', kind: 'activity', parentId: 'P', name: '', documentation: '', laneIds: [], incoming: [], outgoing: [], eventDefinitions: [] }
+      ]
+    };
+    const checks = checkQuality([node('Task', 'bpmn:Task')] as never[], graph);
+    expect(checks.find((check) => check.id === 'reachable')).toMatchObject({
+      ok: true,
+      elementIds: [],
+      hint: expect.stringContaining('нет стартового события')
+    });
+    expect(checks.find((check) => check.id === 'continues')).toMatchObject({
+      ok: false,
+      elementIds: ['Task']
+    });
+  });
 });

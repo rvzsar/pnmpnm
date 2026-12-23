@@ -11,7 +11,10 @@ import {
   shouldParseInWorker
 } from '../bpmn/importDefinitions';
 import { hydrateModdleGraph } from '../bpmn/hydrateDefinitions';
-import type { SerializedDefinitions, SerializedNode } from '../bpmn/moddleGraph';
+import { serializeModdleGraph, type SerializedDefinitions, type SerializedNode } from '../bpmn/moddleGraph';
+import { buildProcessGraph } from '../processGraph/build';
+import { buildIndex, buildSemanticStructure } from '../processGraph';
+import type { ProcessGraph } from '../processGraph/types';
 import { suggestNextSteps, type NextStep } from '../bpmn/nextSteps';
 import { CanvasOverlays } from './canvasOverlays';
 import { DocumentCommands } from './documentCommands';
@@ -164,6 +167,9 @@ class EditorController {
   #searchResultFrame = 0;
   #decorated = new WeakMap<Element, string>();
   #lastElements: DiagramElement[] = [];
+  #semanticGraph: ProcessGraph | null = null;
+  #semanticSignature = '';
+  #semanticVersion = 0;
   #viewportFrame = 0;
   #lastAutosavedVersion = -1;
   #overviewGraph: SerializedDefinitions | null = null;
@@ -421,38 +427,28 @@ class EditorController {
       this.error = 'Описание доступно в режиме редактирования.';
       return;
     }
-    const root = getService<any>(this.#modeler, 'canvas').getRootElement();
-    const nodes: DescriptionNode[] = (this.#lastElements as DiagramElement[])
-      .filter(
-        (element) =>
-          element.parent &&
-          !element.labelTarget &&
-          rootOf(element) === root &&
-          element.type.startsWith('bpmn:') &&
-          !['bpmn:SequenceFlow', 'bpmn:MessageFlow', 'bpmn:Association', 'bpmn:Participant', 'bpmn:Lane'].includes(element.type)
-      )
-      .map((element) => {
-        const bo = element.businessObject as BpmnBusinessObject & {
-          default?: { id?: string };
-          incoming?: Array<{ id?: string }>;
-          outgoing?: Array<{ id?: string }>;
-          documentation?: Array<{ text?: string }>;
-        };
-        const parent = element.parent as DiagramElement | undefined;
-        return {
-          id: element.id,
-          name: bo.name,
-          type: element.type,
-          documentation: bo.documentation?.map((entry) => entry.text ?? '').filter(Boolean).join('\n'),
-          incoming: (bo.incoming ?? []).map((flow) => flow.id ?? '').filter(Boolean),
-          outgoing: (bo.outgoing ?? []).map((flow) => flow.id ?? '').filter(Boolean),
-          default: bo.default?.id,
-          role:
-            parent?.type === 'bpmn:Lane'
-              ? ((parent.businessObject as BpmnBusinessObject).name ?? '')
-              : undefined
-        };
-      });
+    const root = getService<any>(this.#modeler, 'canvas').getRootElement() as DiagramElement;
+    const graph = this.#semanticGraph;
+    const index = graph ? buildIndex(graph) : undefined;
+    const rootNode = graph?.nodes.find((node) => node.id === root.id);
+    const effectiveRootId = rootNode?.kind === 'participant' && rootNode.processRef
+      ? rootNode.processRef
+      : root.id;
+    const nodes: DescriptionNode[] = graph && index
+      ? graph.nodes
+          .filter((node) => node.id === effectiveRootId || index.scopeOf(node.id) === effectiveRootId &&
+            !['process', 'participant', 'lane', 'data', 'annotation'].includes(node.kind))
+          .map((node) => ({
+            id: node.id,
+            name: node.name,
+            type: node.type,
+            documentation: node.documentation,
+            incoming: [...node.incoming],
+            outgoing: [...node.outgoing],
+            default: node.defaultFlowId,
+            role: node.role
+          }))
+      : [];
     downloadText(
       processToMarkdown(nodes, this.fileName),
       `${baseName(this.fileName)}.md`,
@@ -1236,7 +1232,7 @@ class EditorController {
       this.selectionCount = event.newSelection.length;
       this.selection = element ? this.#snapshot(element) : null;
       if (!element) {
-        this.quality = checkQuality(this.#lastElements);
+        this.quality = checkQuality(this.#lastElements, this.#semanticGraph ?? undefined);
         this.#syncQuality();
       }
       if (!this.inspectorPinned) this.inspectorOpen = Boolean(element);
@@ -1522,7 +1518,9 @@ class EditorController {
 
   #rebuildStructure(): void {
     if (!this.#modeler || this.overviewMode) return;
-    this.structure = buildStructure(this.#lastElements as never[]);
+    this.structure = this.#semanticGraph
+      ? buildSemanticStructure(this.#semanticGraph)
+      : buildStructure(this.#lastElements as never[]);
   }
 
   #refresh(): void {
@@ -1535,12 +1533,32 @@ class EditorController {
     const all = getService<any>(this.#modeler, 'elementRegistry').getAll() as DiagramElement[];
     this.#lastElements = all;
     this.#scheduleStructure();
+    const definitions = this.#modeler.getDefinitions();
+    if (definitions) {
+      const serialized = serializeModdleGraph(definitions as never);
+      // Exclude DI and non-semantic moddle objects before comparing. If only
+      // bounds/waypoints changed, skip the semantic builder entirely.
+      const diTypes = new Set([
+        'bpmn:Diagram', 'bpmn:BPMNPlane', 'bpmn:BPMNShape', 'bpmn:BPMNEdge'
+      ]);
+      // Keep expressions and documentation in the signature: editing their
+      // body changes semantic output even though they are not graph nodes.
+      const semanticNodes = serialized.nodes.filter((node) =>
+        node.type.startsWith('bpmn:') && !node.type.endsWith('Label') && !diTypes.has(node.type)
+      );
+      const signature = JSON.stringify(semanticNodes);
+      if (signature !== this.#semanticSignature) {
+        this.#semanticSignature = signature;
+        this.#semanticVersion += 1;
+        this.#semanticGraph = buildProcessGraph(serialized, this.#semanticVersion);
+      }
+    }
     let count = 0;
     for (const element of all) if (element.parent) count += 1;
     this.elementCount = count;
     // The checklist is only rendered without a selection; skip the graph walk on edits.
     if (!this.#selected) {
-      this.quality = checkQuality(all);
+      this.quality = checkQuality(all, this.#semanticGraph ?? undefined);
       this.#syncQuality();
     }
     this.#decorateElementClasses(all);
